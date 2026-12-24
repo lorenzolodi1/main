@@ -7,14 +7,14 @@ export interface Save {
   chars: Record<string, OwnedChar>; team: string[]; skins: Skin[]; pity: Record<string, Pity>; skinPity: number;
   history: { b: string; id: string; s: number; t: number }[]; step: string; seen: string[]; best: number; runs: number; tuto: string[];
   daily: { day: number; prog: Record<string, number>; claimed: string[] }; login: { day: number; n: number }; shop: { day: number; bought: Record<string, number> };
-  set: { music: number; sfx: number; haptic: boolean; quality: 'auto' | 'bassa' | 'alta'; speed: 1 | 2; auto: boolean; calm: boolean };
+  set: { music: number; sfx: number; voice?: number; haptic: boolean; quality: 'auto' | 'bassa' | 'alta'; speed: 1 | 2; auto: boolean; calm: boolean };
 }
 export const VERSION = 1, KEY = 'errata.save';
 const owned = (): OwnedChar => ({ lvl: 1, dupes: 0 });
 export function fresh(now = Date.now()): Save {
   return { v: VERSION, created: now, lastSeen: now, cur: { ...START }, chars: { rigo: owned() }, team: ['rigo'], skins: [], pity: {}, skinPity: 0, history: [], step: 'start', seen: [], best: 0, runs: 0, tuto: [],
     daily: { day: -1, prog: {}, claimed: [] }, login: { day: -1, n: 0 }, shop: { day: -1, bought: {} },
-    set: { music: 0.6, sfx: 0.8, haptic: true, quality: 'auto', speed: 1, auto: false, calm: false } };
+    set: { music: 0.6, sfx: 0.8, voice: 0.8, haptic: true, quality: 'auto', speed: 1, auto: false, calm: false } };
 }
 /** Migrazioni: aggiungere un passo per versione, mai modificare quelli vecchi. */
 const MIGR: Record<number, (s: any) => void> = {};

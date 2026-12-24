@@ -5,8 +5,10 @@ import { save } from '../core/save';
 export interface View { scene: THREE.Scene; cam: THREE.PerspectiveCamera; update(dt: number): void; /** centre and radius of what must cast shadows */ focus?(): [THREE.Vector3, number]; dispose?(): void }
 /** Renderer unico. Qualità adattiva: scende di risoluzione prima di perdere fluidità. */
 export class Stage {
+  static main: Stage;
   r: THREE.WebGLRenderer; view?: View; w = 1; h = 1; dpr = 1; private last = 0; private avg = 16; private hot = 0; private idle = 0; paused = false; timeScale = 1; fps = 60;
   constructor(public canvas: HTMLCanvasElement) {
+    Stage.main = this;
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.setClearColor('#120d14');
     new ResizeObserver(() => this.size()).observe(canvas.parentElement!); this.size(true);
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
