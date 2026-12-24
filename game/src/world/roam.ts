@@ -66,3 +66,12 @@ export function aura(fx: Fx, p: THREE.Vector3, seed: number) {
   if (k === 'Letters') fx.add('glyph', at, c, { s0: .1, s1: .42, d: .9, v: [0, 1, 0], vr: 2, r: Math.random() }); else if (k === 'Sparks') fx.add('cross', at, c, { s0: .5, s1: .05, d: .6, vr: 4 }); else if (k === 'Pages') fx.add('page', at, c, { s0: .36, s1: .12, d: 1, v: [.6, .9, 0], vr: 4 });
   else if (k === 'Drops') fx.add('drop', at, c, { s0: .3, s1: .05, d: .7, g: -5 }); else if (k === 'Rings') fx.add('ring', p.clone().setY(.08), c, { s0: .3, s1: 1.7, d: .8, flat: true }); else fx.add('shard', at, c, { s0: .46, s1: .1, d: .7, v: [0, 1.6, 0], r: Math.random() * 6 });
 }
+const MOTIF: Record<string, [Parameters<Fx['add']>[0], number, number]> = { Letters: ['glyph', 0.34, 1.2], Sparks: ['cross', 0.42, 3], Pages: ['page', 0.3, 2.4], Drops: ['drop', 0.28, 0], Rings: ['ring', 0.3, 0], Shards: ['shard', 0.4, 1.6] };
+/** The aura of someone standing their ground (battle): a circle of ink underfoot that keeps pulsing, and its own signs climbing around the body.
+ *  `c` is the wearer's clock; `up` is how tall they stand; `on` when it is their turn. */
+export function auraStand(fx: Fx, p: THREE.Vector3, k: { seed: number; rarity: number }, c: { t: number; a: number; r: number }, dt: number, up: number, on: boolean) {
+  const col = inkColor(k.seed), [m, size, vr] = MOTIF[auraKind(k.seed)] ?? MOTIF.Shards, arms = k.rarity >= 2 ? 3 : 2, big = (0.85 + k.rarity * 0.1) * (on ? 1.25 : 1); c.t += dt; c.a -= dt; c.r -= dt; const g = p.clone().setY(p.y + 0.06);
+  if (c.r <= 0) { c.r = on ? 0.8 : 1.3; fx.add('ring', g, col, { s0: 1.1 * big, s1: 2.5 * big, d: 1.25, flat: true }); }
+  if (c.a > 0) return; c.a = on ? 0.085 : 0.12; fx.add('ring', g, col, { s0: 1.25 * big, s1: 1.3 * big, d: 0.3, flat: true });
+  for (let i = 0; i < arms; i++) { const q = (c.t * 0.42 + i / arms) % 1, a = c.t * 2.3 + i * 6.283 / arms, R = 0.62 * (1 - q * 0.35); fx.add(m, new THREE.Vector3(p.x + Math.cos(a) * R, p.y + 0.1 + q * up, p.z + Math.sin(a) * R), col, { s0: size * big, s1: size * 0.25, d: 0.62, v: [0, 0.35, 0], vr, r: vr ? a : 0 }); }
+}

@@ -7,6 +7,14 @@ export function el(html: string): HTMLElement { const t = document.createElement
 export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 export const tap = (e: Element | null, f: (e: Event) => void, snd: Parameters<typeof sfx>[0] | null = 'tap') => e?.addEventListener('click', ev => { ev.stopPropagation(); if (snd) sfx(snd); buzz(); f(ev); });
 
+/** Press and hold. The tap that ends the hold is swallowed, so a `tap` on the same element does not also fire. */
+export function hold(e: HTMLElement, f: () => void, ms = 380) {
+  let t = 0, x = 0, y = 0, held = 0; const off = () => { clearTimeout(t); e.classList.remove('hold'); if (held === 1) held = performance.now(); };
+  e.addEventListener('pointerdown', ev => { x = ev.clientX; y = ev.clientY; held = 0; clearTimeout(t); e.classList.add('hold'); t = window.setTimeout(() => { held = 1; e.classList.remove('hold'); buzz('medium'); sfx('tap'); f(); }, ms); });
+  e.addEventListener('pointermove', ev => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 14 && !held) off(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(k, off);
+  e.addEventListener('click', ev => { if (held && (held === 1 || performance.now() - held < 500)) { ev.stopImmediatePropagation(); ev.preventDefault(); } held = 0; }, true);
+}
+
 const RF = ['Anton', 'Abril Fatface', 'Grenze', 'Special Elite', 'Anton', 'Abril Fatface'], RB = [['#120d14', '#f7efdf'], ['#f7efdf', '#120d14'], ['#e5342b', '#f7efdf'], ['#f7efdf', '#e5342b'], ['#120d14', '#e3b04b'], ['transparent', 'inherit']];
 /** Titoli "riscatto": ogni lettera ritagliata da un giornale diverso. Deterministico sul testo. */
 export function ransom(t: string, o: { bare?: number; cls?: string } = {}): string {

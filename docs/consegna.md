@@ -72,3 +72,7 @@ Il gioco verrà venduto: servono piani a pagamento con uso commerciale. Conserva
 - Da fare sul primo personaggio consegnato: volti intercambiabili, arma da file separato, tinture dell'Atelier sui modelli con texture.
 - Da fare sul primo luogo consegnato: importatore dei pezzi senza scheletro.
 - Non ancora provato: file usciti davvero da Tripo o Meshy.
+
+## Stile della UI
+
+Tavole da ridisegnare e prompt pronti: [`stile/prompt.md`](stile/prompt.md).
