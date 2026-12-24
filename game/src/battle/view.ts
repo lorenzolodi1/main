@@ -75,7 +75,7 @@ export class BattleView implements View {
     s.el.querySelector('.back')?.remove(); const off = () => { this.paused = false; this.stage.paused = false; s.close(); }; tap(s.el.querySelector('.a'), off); tap(s.el.querySelector('.b'), () => { off(); this.quit = true; this.act?.({ kind: 'basic' }); });
   }
   private place() {
-    for (const x of this.v.values()) if (x.bar) { const p = this.stage.project(x.a.p.clone().add(new V(0, x.h + (x.u.en?.boss ? 0.1 : 0.28), 0))); x.bar.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translateY(-100%)`; }
+    for (const x of this.v.values()) if (x.bar) { const p = this.stage.project(x.a.p.clone().add(new V(0, x.h + (x.u.en?.boss ? 0.1 : 0.28), 0))); x.bar.style.transform = `translate(${p.x.toFixed(1)}px,${x.u.en?.boss ? `max(${p.y.toFixed(1)}px,calc(var(--st) + 3.3rem))` : p.y.toFixed(1) + 'px'}) translateY(-100%)`; }
     const t = this.v.get(this.target), r = $('.ret', this.ui); if (t && r) { const p = this.stage.project(t.a.p.clone().add(new V(0, t.h * 0.5, 0))); r.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; r.style.opacity = this.act && !t.u.dead && this.wantsFoe() ? '1' : '0'; }
   }
   private wantsFoe() { const u = this.sim.active; return !!u && ['foe', 'blast', 'foes'].includes(u.ch?.[this.pick].target ?? ''); }
@@ -163,7 +163,7 @@ export class BattleView implements View {
     const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, D = CLIPS[clip].dur * 1000, calm = save().set.calm;
     if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
     const big = e.kind === 'ult', self = !off; if (off && !u.side) this.focus = new Set([e.u]);
-    if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.6 : 1));
+    if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.95 : 1));
     if (off && !ranged) { const to = e.all ? new V(0.2 * dir, 0, u.side ? 0.6 : -0.9) : main.home.clone().add(new V(-dir * (1.15 + (main.h > 3 ? 0.7 : 0)), 0, 0.35 * dir)); if (!u.side) { a.a.anim.play('dash'); sfx('dash'); for (let k = 0; k < 5; k++) this.fx.add('line', a.a.p.clone().add(new V(rnd(), 0.4 + Math.random() * 1.4, 0.2)), k % 2 ? a.col : '#120d14', { s0: 1.8, s1: 0.3, d: 0.3, r: 0.5 }); } await this.glide(a, to, u.side ? 200 : 150); }
     a.a.anim.play(clip); if (ranged && !self) for (let k = 0; k < 10; k++) this.fx.add(ELFX[u.el], a.a.p.clone().add(new V(rnd(1.6), Math.random() * 2.2, 0.2)), a.col, { s0: 0.1, s1: 0.5, d: 0.45, v: [0, 1.6, 0], r: Math.random() * 6 });
     await this.ms(D * (clip === 'punch' ? 0.26 : 0.38)); if (off && !ranged) sfx('slash');

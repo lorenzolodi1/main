@@ -5,8 +5,8 @@
   "main": "index.ts",
   "scripts": {
     "game": "npm --prefix ../game run build && node -e \"require('fs').copyFileSync('../game/dist/index.html','assets/game.html')\"",
-    "apk": "npm run game && eas build -p android --profile preview --non-interactive",
-    "ota": "npm run game && eas update --branch preview --environment preview --non-interactive --message",
+    "apk": "npm run game && npx eas-cli build -p android --profile preview --non-interactive",
+    "ota": "npm run game && npx eas-cli update --branch preview --environment preview --non-interactive --message",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
