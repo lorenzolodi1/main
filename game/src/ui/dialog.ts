@@ -26,14 +26,14 @@ export async function talk(sc: Pick<Scene, 'lines' | 'bg'> & { title?: string },
   for (const l of sc.lines) {
     if (skip) break; seen.push(l); const [who, ex, text] = l;
     if (who) {
-      const isL = who === left; if (isL) { if (idL !== who) { idL = who; void pl.set(figOf(who), { expr: ex, flip: false }); } pl.setExpr(ex); } else { if (idR !== who) { idR = who; R.classList.add('none'); void pr.set(figOf(who), { expr: ex, flip: !!CHAR[who] || figOf(who).startsWith('npc') && who !== 'gatto' }); await wait(60); } pr.setExpr(ex); }
+      const isL = who === left; if (isL) { if (idL !== who) { idL = who; void pl.set(figOf(who), { expr: ex, flip: false }); } pl.setExpr(ex); } else { if (idR !== who) { idR = who; R.classList.add('none'); void pr.set(figOf(who), { expr: ex, flip: true }); await wait(60); } pr.setExpr(ex); }
       L.classList.toggle('none', !idL); R.classList.toggle('none', !idR); L.classList.toggle('off', !isL); R.classList.toggle('off', isL); (isL ? L : R).style.zIndex = '3'; (isL ? R : L).style.zIndex = '2'; nm.innerHTML = ransom(nameOf(who), { cls: 'pop', bare: 0 });
     } else { L.classList.add('off'); R.classList.add('off'); nm.innerHTML = ''; }
     tx.className = 'tx' + (!who ? ' narr' : ex === 'shout' ? ' shout' : ''); tx.innerHTML = [...text].map(c => `<span>${esc(c)}</span>`).join(''); nx.classList.remove('on');
     if (ex === 'shout') { s.el.animate([{ transform: 'translate(.0rem,0)' }, { transform: 'translate(.14rem,-.1rem)' }, { transform: 'translate(-.12rem,.08rem)' }, { transform: 'none' }], { duration: 220 }); sfx('hit'); }
-    const sp = [...tx.children]; let i = 0, done = false; adv = () => { done = true; };
+    const spk = who ? (who === left ? pl : pr) : undefined; (who === left ? pr : pl).talk(false); spk?.talk(true); const sp = [...tx.children]; let i = 0, done = false; adv = () => { done = true; };
     while (i < sp.length && !done) { const c = text[i]; for (let k = 0; k < 1; k++) sp[i++]?.classList.add('on'); if (i % 3 === 0) sfx('type'); await wait('.!?…'.includes(c) && i < sp.length ? 190 : c === ',' || c === ':' ? 90 : 17); }
-    sp.forEach(e => e.classList.add('on')); nx.classList.add('on');
+    spk?.talk(false); sp.forEach(e => e.classList.add('on')); nx.classList.add('on');
     if (o.choices && l === sc.lines[sc.lines.length - 1]) break;
     if (!skip) { await new Promise<void>(r => { adv = () => { sfx('tap'); r(); }; }); }
   }

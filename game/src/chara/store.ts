@@ -1,0 +1,19 @@
+import * as THREE from 'three';
+import { inflate, pack } from '../core/packs';
+import type { Baked, Spring } from './chara';
+import type { V3 } from './base';
+import type { Mat } from './ink';
+
+const mem = new Map<string, Promise<Baked>>(), order: string[] = []; const KEEP = 14;
+/** Undo the byte planes written by art3d/pack.ts. */
+function col8(b: Uint8Array, at: number, n: number, c: number): Uint8Array<ArrayBuffer> { const o = new Uint8Array(n * c); for (let k = 0; k < c; k++) { let p = 0, a = at + k * n; for (let i = 0, j = k; i < n; i++, j += c) { const z = b[a++]; p = (p + ((z >>> 1) ^ -(z & 1))) & 255; o[j] = p; } } return o; }
+function col16(b: Uint8Array, at: number, n: number, c: number): Uint16Array<ArrayBuffer> { const o = new Uint16Array(n * c); for (let k = 0; k < c; k++) { let p = 0, a = at + k * n * 2, h = a + n; for (let i = 0, j = k; i < n; i++, j += c) { const z = b[a++] | (b[h++] << 8); p = (p + ((z >>> 1) ^ -(z & 1))) & 65535; o[j] = p; } } return o; }
+async function read(id: string): Promise<Baked> {
+  const raw = await pack(`chara/${id}.bin`), zl = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), b = await inflate(raw.slice(4, 4 + zl)), hl = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl))) as { n: number; i: number[]; s: number; fa: [number, number]; h: number; hc: number[]; user: Record<string, number>; bones: [string, number, number, number, number][]; springs: Spring[]; mats: Mat[]; names: string[]; ex: string[]; mo: number[]; face: number };
+  let at = 4 + hl; const u8 = (n: number, c: number) => { const r = col8(b, at, n, c); at += n * c; return r; }, u16 = (n: number, c: number) => { const r = col16(b, at, n, c); at += n * c * 2; return r; }, N = H.n, s16 = (a: Uint16Array<ArrayBuffer>) => new Int16Array(a.buffer), s8 = (a: Uint8Array<ArrayBuffer>) => new Int8Array(a.buffer), K = H.s / 32767, fl = (a: Int16Array) => { const o = new Float32Array(a.length); for (let i = 0; i < o.length; i++) o[i] = a[i] * K; return o; };
+  const g = new THREE.BufferGeometry(), P = fl(s16(u16(N, 3))); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s8(u8(N, 4)), 4, true)); g.setAttribute('onor', new THREE.BufferAttribute(s8(u8(N, 4)), 4, true)); g.setAttribute('ids', new THREE.BufferAttribute(u8(N, 4), 4)); g.setAttribute('skinIndex', new THREE.BufferAttribute(u8(N, 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(u8(N, 4), 4, true)); g.setAttribute('fuv', new THREE.BufferAttribute(u16(N, 2), 2, true));
+  const lods = H.i.map(n => new THREE.BufferAttribute(u16(n / 3, 3), 1)); g.setIndex(lods[0]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H.h * 0.5, 0), H.h * 1.6); const morph = H.mo.map(n => ({ i: u16(n, 1), d: fl(s16(u16(n, 3))) }));
+  let face: THREE.Texture; if (H.face) { const bmp = await createImageBitmap(new Blob([raw.slice(4 + zl)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); face = new THREE.Texture(bmp); face.flipY = false; face.colorSpace = THREE.NoColorSpace; face.anisotropy = 4; face.minFilter = THREE.LinearMipmapLinearFilter; face.needsUpdate = true; } else face = new THREE.DataTexture(new Uint8Array(4), 1, 1), face.needsUpdate = true;
+  return { geo: g, lods, bones: H.bones.map(q => ({ name: q[0], parent: q[1], p: [q[2], q[3], q[4]] as V3 })), springs: H.springs, mats: H.mats, names: H.names, face, faceAt: H.fa, faceP: P.slice(H.fa[0] * 3, (H.fa[0] + H.fa[1]) * 3), morph, ex: H.ex, h: H.h, headC: new THREE.Vector3(...(H.hc as V3)), tris: H.i[0] / 3, user: H.user };
+}
+export const loadChara = (id: string): Promise<Baked> => { let p = mem.get(id); if (!p) { p = read(id); mem.set(id, p); p.catch(() => mem.delete(id)); } void order; void KEEP; return p; };

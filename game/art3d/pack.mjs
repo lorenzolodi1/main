@@ -1,0 +1,6 @@
+// node art3d/pack.mjs [id,id]  — needs the dev server on :5173
+import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'); const only = process.argv[2]?.split(','), dir = new URL('../packs/chara/', import.meta.url); mkdirSync(dir, { recursive: true });
+const b = await chromium.launch(), W = 4, ids0 = await (async () => { const p = await b.newPage(); await p.goto('http://localhost:5173/art3d/pack.html'); await p.waitForFunction('window.ids'); const r = await p.evaluate('window.ids'); await p.close(); return r; })(), ids = ids0.filter(i => !only || only.includes(i)); let tot = 0;
+await Promise.all(Array.from({ length: W }, async () => { const p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto('http://localhost:5173/art3d/pack.html'); await p.waitForFunction('window.make'); for (let id; (id = ids.shift());) { const r = await p.evaluate(i => window.make(i), id); const buf = Buffer.from(r.b64, 'base64'); tot += buf.length; writeFileSync(new URL(id + '.bin', dir), buf); console.log(r.info); } }));
+console.log('total', (tot / 1e6).toFixed(2), 'MB'); await b.close();

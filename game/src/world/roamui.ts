@@ -24,7 +24,7 @@ export class RoamUI {
     if (t < 230 && l > 42) this.r.dash(dx, dy); else if (!d.joy && t < 500) { const b = this.r.stage.canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (!this.r.tap(x, y)) this.ground(x, y); }
   };
   private ground(x: number, y: number) { const c = new THREE.Raycaster(); c.setFromCamera(new THREE.Vector2((x / this.r.stage.w) * 2 - 1, 1 - (y / this.r.stage.h) * 2), this.r.cam); const p = c.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!p || this.r.locked) return; this.r.goal = { x: p.x, z: p.z }; this.r.fx.add('ring', p.setY(0.06), '#120d14', { s0: 0.4, s1: 1.4, d: 0.35, flat: true }); }
-  private kd = (e: KeyboardEvent) => { if (depth()) return; if (e.code === 'Space') this.r.dash(this.r.move.x || (this.r.player.flip ? -1 : 1), this.r.move.y); else if ((e.code === 'KeyE' || e.code === 'Enter') && this.near) this.r.goTo(this.near); else this.keys.add(e.code); this.kmove(); };
+  private kd = (e: KeyboardEvent) => { if (depth()) return; if (e.code === 'Space') this.r.dash(this.r.move.x || Math.sin(this.r.player.yaw), this.r.move.y || (this.r.move.x ? 0 : Math.cos(this.r.player.yaw))); else if ((e.code === 'KeyE' || e.code === 'Enter') && this.near) this.r.goTo(this.near); else this.keys.add(e.code); this.kmove(); };
   private ku = (e: KeyboardEvent) => { this.keys.delete(e.code); this.kmove(); };
   private kmove() { const k = (...c: string[]) => c.some(x => this.keys.has(x)) ? 1 : 0; this.r.move.set(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp')); }
   private loop = () => {

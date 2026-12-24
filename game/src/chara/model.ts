@@ -4,10 +4,10 @@ import { makeBody, swapSide, type Body, type Build } from './body';
 import { Geo, hash, len, ss, sub, type Wt } from './geo';
 import { Hair, type Chain } from './hair';
 import { paintFace, REG, type FaceSpec } from './face';
-import { inkMats, palTex, type Mat, type ViewU } from './ink';
+import type { Mat } from './ink';
+import { Chara, type Baked, type JointDef, type Spring } from './chara';
+export type { Baked, JointDef, Spring };
 
-export interface Spring { bones: number[]; stiff: number; drag: number; grav: number; r: number; tail: V3; wind: number }
-export interface JointDef { name: string; parent: number; p: V3 }
 /** Workshop for one character: collects parts, bones and dyes, then bakes one mesh. */
 export class Forge {
   B: Body; bones: JointDef[]; mats: Mat[] = []; names: string[] = []; g = new Geo(); springs: Spring[] = []; hair: Hair; face!: FaceSpec; warp?: (p: V3, kind: number) => V3; skinMat = 0; weaponLen = 1; noFace = false; swap: number[];
@@ -29,7 +29,6 @@ export class Forge {
   both(g: Geo) { this.g.add(g); this.g.add(g.mirror(b => this.swap[b] >= 0 ? this.swap[b] : b)); return this; }
   w(n: string, k = 1): Wt { return [[this.id(n), k]]; }
 }
-export interface Baked { geo: THREE.BufferGeometry; bones: JointDef[]; springs: Spring[]; mats: Mat[]; names: string[]; face: THREE.Texture; faceAt: [number, number]; faceP: Float32Array; morph: { i: Uint16Array; d: Float32Array }[]; ex: string[]; h: number; headC: THREE.Vector3; build: Build; tris: number; user: Record<string, number> }
 export function bake(f: Forge): Baked {
   const G = f.g; G.add(f.hair.g); const N = G.normals(), n = G.n, S = base(), F = S.face, fn = f.noFace ? 0 : F.P.length / 3, T = n + fn, P = new Float32Array(T * 3), nr = new Int8Array(T * 4), on = new Int8Array(T * 4), id = new Uint8Array(T * 4), si = new Uint8Array(T * 4), sw = new Uint8Array(T * 4), uv = new Uint16Array(T * 2);
   const b = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))), i8 = (v: number) => Math.max(-127, Math.min(127, Math.round(v * 127)));
@@ -47,24 +46,6 @@ export function bake(f: Forge): Baked {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true)); g.setAttribute('onor', new THREE.BufferAttribute(on, 4, true)); g.setAttribute('ids', new THREE.BufferAttribute(id, 4)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); g.setAttribute('fuv', new THREE.BufferAttribute(uv, 2, true)); g.setIndex(T > 65535 ? new THREE.BufferAttribute(Uint32Array.from(I), 1) : new THREE.BufferAttribute(Uint16Array.from(I), 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, f.build.h * 0.5, 0), f.build.h * 1.6);
   const tex = new THREE.CanvasTexture(f.noFace ? document.createElement('canvas') : paintFace(f.face)); tex.flipY = false; tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
-  return { geo: g, bones: f.bones, springs: f.springs, mats: f.mats, names: f.names, face: tex, faceAt: [n, fn], faceP: fp, morph, ex: S.ex, h: f.build.h, headC: new THREE.Vector3(...C), build: f.build, tris: I.length / 3, user: { weapon: f.weaponLen } };
+  return { geo: g, bones: f.bones, springs: f.springs, mats: f.mats, names: f.names, face: tex, faceAt: [n, fn], faceP: fp, morph, ex: S.ex, h: f.build.h, headC: new THREE.Vector3(...C), tris: I.length / 3, user: { weapon: f.weaponLen, thigh: f.build.thigh, calf: f.build.calf, head: f.build.head, tx: f.build.tx } };
 }
-/** Live instance: skeleton, materials, expression state. */
-export class Chara {
-  root = new THREE.Group(); mesh: THREE.SkinnedMesh; line: THREE.SkinnedMesh; bones: THREE.Bone[] = []; ix = new Map<string, number>(); own; pal: THREE.DataTexture; ex: Record<string, number> = {}; private exKey = ''; geo: THREE.BufferGeometry; skel: THREE.Skeleton;
-  constructor(public b: Baked, v: ViewU, mats?: Mat[]) {
-    b.bones.forEach((d, i) => { const o = new THREE.Bone(); o.name = d.name; this.ix.set(d.name, i); const q = d.parent < 0 ? [0, 0, 0] : b.bones[d.parent].p; o.position.set(d.p[0] - q[0], d.p[1] - q[1], d.p[2] - q[2]); if (d.parent < 0) this.root.add(o); else this.bones[d.parent].add(o); this.bones.push(o); });
-    this.skel = new THREE.Skeleton(this.bones, b.bones.map(d => new THREE.Matrix4().makeTranslation(-d.p[0], -d.p[1], -d.p[2]))); this.pal = palTex(mats ?? b.mats); const M = inkMats(v, this.pal, b.face, b.headC); this.own = { ...M.own, fl: M.line.uniforms.fl };
-    this.geo = new THREE.BufferGeometry(); for (const k in b.geo.attributes) this.geo.setAttribute(k, b.geo.attributes[k]); this.geo.setIndex(b.geo.index); this.geo.boundingSphere = b.geo.boundingSphere; if (b.faceAt[1]) this.geo.setAttribute('position', (b.geo.attributes.position as THREE.BufferAttribute).clone());
-    this.mesh = new THREE.SkinnedMesh(this.geo, M.main); this.line = new THREE.SkinnedMesh(this.geo, M.line); for (const m of [this.mesh, this.line]) { m.frustumCulled = false; m.bind(this.skel, new THREE.Matrix4()); this.root.add(m); } this.line.renderOrder = 1;
-  }
-  dye(m: Mat[]) { palTex(m, this.pal); }
-  bone(n: string) { return this.bones[this.ix.get(n)!]; }
-  /** Applies expression weights on the CPU, only when they change. */
-  express(w: Record<string, number>) {
-    const k = this.b.ex.map(e => Math.round((w[e] ?? 0) * 40)).join(); if (k === this.exKey || !this.b.faceAt[1]) return; this.exKey = k; const A = this.geo.attributes.position as THREE.BufferAttribute, P = A.array as Float32Array, [o] = this.b.faceAt; P.set(this.b.faceP, o * 3);
-    this.b.ex.forEach((e, j) => { const v = w[e] ?? 0; if (Math.abs(v) < 0.01) return; const { i, d } = this.b.morph[j]; for (let q = 0; q < i.length; q++) { const t = (o + i[q]) * 3; P[t] += d[q * 3] * v; P[t + 1] += d[q * 3 + 1] * v; P[t + 2] += d[q * 3 + 2] * v; } }); A.clearUpdateRanges(); A.addUpdateRange(o * 3, this.b.faceAt[1] * 3); A.needsUpdate = true;
-  }
-  dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); (this.line.material as THREE.Material).dispose(); this.pal.dispose(); this.skel.dispose(); this.root.removeFromParent(); }
-}
-export { hash };
+export { hash, Chara };

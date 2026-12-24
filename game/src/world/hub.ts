@@ -8,10 +8,10 @@ import { BONE } from '../art/draw';
 /** Il Vicolo delle Bozze: strada di libri, casse tipografiche e panni di carta stesi. */
 export class Hub extends Roam {
   private rollers: THREE.Object3D[] = []; private t = 0; spin = 1;
-  static async make(stage: Stage, player: string, npcs: { id: string; fig: string; x: number; z: number; h?: number; flip?: boolean; base?: string }[]): Promise<Hub> {
+  static async make(stage: Stage, player: string, npcs: { id: string; fig: string; x: number; z: number; h?: number; flip?: boolean; yaw?: number; base?: string }[]): Promise<Hub> {
     const h = new Hub(stage); h.build(); h.enter(); h.scene.background = new THREE.Color('#2b1f3d');
     await h.spawnPlayer(player, 0, 6.6);
-    for (const n of npcs) { const a = await h.addActor(n.fig, n.x, n.z, n.h ?? 1.9, n.base ?? 'calm'); a.flip = !!n.flip; h.npc.set(n.id, a); h.solid.push({ x: n.x, z: n.z, r: 0.42 }); }
+    for (const n of npcs) { const a = await h.addActor(n.fig, n.x, n.z, n.h, n.base ?? 'calm'); a.facing(n.yaw ?? (n.flip ? -0.7 : 0.7), true); h.npc.set(n.id, a); h.solid.push({ x: n.x, z: n.z, r: 0.42 }); }
     return h;
   }
   npc = new Map<string, import('../gfx/actor').Actor>();

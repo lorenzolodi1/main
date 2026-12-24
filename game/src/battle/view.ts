@@ -1,14 +1,13 @@
 // Vista della battaglia: arena 3D + interfaccia modellata su Honkai: Star Rail, rifatta in verticale.
 import * as THREE from 'three';
 import type { Stage, View } from '../gfx/stage';
-import { Actor } from '../gfx/actor';
+import { Actor, skinOf } from '../gfx/actor';
 import { Fx, type FxKind } from '../gfx/fx';
 import { U } from '../gfx/toon';
-import { arena, type Theme } from '../world/room';
+import { arena, lampsAt, mood, type Lamp, type Theme } from '../world/set';
 import { aura } from '../world/roam';
-import { rigAtlas, skinOf } from '../art/rigs';
 import { inkColor } from '../art/cosmetics';
-import { CLIPS } from '../art/anim';
+import { clipOf } from '../chara/anim';
 import { Battle, type Ev, type Setup, type Unit } from './sim';
 import { ELEMENTS, moveDesc, type Element } from '../data/characters';
 import { $, $$, astrolabe, el, elIcon, esc, icon, ransom, tap, wait } from '../ui/dom';
@@ -21,14 +20,14 @@ import { secure } from '../core/rng';
 const V = THREE.Vector3, rnd = (a = 1) => (Math.random() - 0.5) * a;
 const ALLY: [number, number][][] = [[], [[-0.9, 2.0]], [[-1.4, 1.7], [0.35, 2.7]], [[-1.8, 1.5], [-0.45, 2.7], [1.0, 3.5]]];
 const FOE: [number, number][][] = [[], [[0.75, -2.3]], [[-0.4, -2.7], [1.6, -1.7]], [[-0.95, -3.2], [0.55, -2.2], [1.95, -1.3]], [[-1.4, -3.8], [-0.2, -2.9], [0.95, -2.0], [2.1, -1.2]]];
-const FH: Record<string, number> = { capolettera: 2.75, legame: 2.8, minio: 4.5, parentesi: 1.95, barrato: 2, virgola: 1.7, asterisco: 1.9 };
+const FH: Record<string, number> = { capolettera: 2.7, legame: 2.35, minio: 4.3 };
 const ELFX: Record<Element, FxKind> = { cinabro: 'drop', cobalto: 'shard', zolfo: 'line', verderame: 'page', porpora: 'glyph', biacca: 'cross', nerofumo: 'splat' };
 interface Vu { u: Unit; a: Actor; home: THREE.Vector3; h: number; bar?: HTMLElement; col: string; aura?: number }
 export interface Result { win: boolean; hp: number[]; stats: Battle['stats']; quit?: boolean }
 
 export class BattleView implements View {
-  scene: THREE.Scene; cam = new THREE.PerspectiveCamera(42, 0.5, 0.3, 90); fx = new Fx(); sim: Battle; v = new Map<string, Vu>(); ui: HTMLElement;
-  private cp = new V(0, 7, 16); private ct = new V(0, 1, 0); private tp = new V(); private tt = new V(); private rate = 5; shake = 0; private target = ''; private ally = ''; private pick: 'basic' | 'skill' = 'basic'; private act?: (r: { kind: 'basic' | 'skill' }) => void; private ultQ: string[] = []; private paused = false; private focus?: Set<string>; private quit = false; private drift = 0; private bossId?: string; private hudT = 0;
+  scene: THREE.Scene; cam = new THREE.PerspectiveCamera(50, 0.5, 0.3, 90); fx = new Fx(); sim: Battle; v = new Map<string, Vu>(); ui: HTMLElement;
+  private cp = new V(0, 7, 16); private ct = new V(0, 1, 0); private tp = new V(); private tt = new V(); private rate = 5; shake = 0; private target = ''; private ally = ''; private pick: 'basic' | 'skill' = 'basic'; private act?: (r: { kind: 'basic' | 'skill' }) => void; private ultQ: string[] = []; private paused = false; private solo?: Set<string>; private quit = false; private drift = 0; private bossId?: string; private hudT = 0;
   constructor(private stage: Stage, private set: Setup, private theme: Theme, seed: number, private o: { tuto?: boolean; boss?: boolean; noFlee?: boolean } = {}) {
     this.sim = new Battle(set, secure); this.scene = arena(theme, seed, o.boss); this.scene.add(this.fx.mesh); this.ui = el('<div class="bt"></div>');
   }
@@ -37,22 +36,23 @@ export class BattleView implements View {
   }
   async load() {
     const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1);
-    const mk = async (u: Unit, i: number, pos: [number, number][]) => { const h = u.side ? FH[u.id] ?? 2 : 2.05, a = new Actor(await rigAtlas(u.id, u.side ? 0.55 : 0.6), h, u.side ? 'mob' : 'idle'), p = pos[i] ?? pos[pos.length - 1]; a.headScale = u.side ? 1 : 1.1; if (!u.side) a.anim.exprLock = 'angry'; const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura')?.seed }); };
+    const mk = async (u: Unit, i: number, pos: [number, number][]) => { const a = await Actor.make(u.id, { base: u.side ? 'mob' : 'idle', h: FH[u.id] }), h = a.h, p = pos[i] ?? pos[pos.length - 1]; if (!u.side) a.mood = 'angry'; const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); a.facing(u.side ? -0.35 : 2.25, true); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura')?.seed }); };
     await Promise.all([...T.map((u, i) => mk(u, i, ALLY[T.length])), ...F.map((u, i) => mk(u, i, FOE[Math.min(4, F.length)]))]);
     this.target = F[0].uid; this.ally = T[0].uid; this.bossId = F.find(f => f.en?.boss)?.uid; this.wide(); this.cp.copy(this.tp).add(new V(3, 6, 5)); this.ct.copy(this.tt);
   }
   // ------------------------------------------------ camera
   private get tall() { return Math.max(0, 0.56 - this.cam.aspect) * 9; }
   private cset(p: [number, number, number], t: [number, number, number], rate = 5) { this.tp.set(...p); this.tt.set(...t); const d = this.tp.clone().sub(this.tt).multiplyScalar(this.tall * 0.08); this.tp.add(d); this.rate = rate; }
-  wide(rate = 4) { this.bossId ? this.cset([-1.7, 6.8, 15.4], [0.2, 0.45, -0.3], rate) : this.cset([-1.7, 7.6, 14.0], [0.1, -0.35, 0.15], rate); }
-  private onAlly(w: Vu) { const b = !!this.bossId; this.cset([w.home.x * 0.4 - 1.6, b ? 6.2 : 6.8, 13.2 + (b ? 1.2 : 0)], [w.home.x * 0.18 + 0.2, b ? 0.6 : -0.15, 0.05], 5); }
+  wide(rate = 4) { this.bossId ? this.cset([-2.1, 4.6, 12.6], [0.35, 1.0, -1.2], rate) : this.cset([-2.1, 4.9, 11.2], [0.3, 0.35, -0.6], rate); }
+  private onAlly(w: Vu) { const b = !!this.bossId; this.cset([w.home.x * 0.55 - 1.7, b ? 3.8 : 4.0, w.home.z * 0.35 + 9.4 + (b ? 1.4 : 0)], [w.home.x * 0.2 + 0.35, b ? 1.15 : 0.5, -0.8], 5); }
   private between(a: Vu, b: Vu, k = 1) { const m = a.home.clone().lerp(b.home, 0.8); this.cset([m.x - 2.2 * k, 2.7 * k, m.z + 7.4 * k], [b.home.x - 0.5, b.h > 3 ? 1.3 : 0.75, b.home.z], 8); }
   update(dt: number) {
     const q = 1 - Math.exp(-this.rate * dt); this.cp.lerp(this.tp, q); this.ct.lerp(this.tt, q); this.shake = Math.max(0, this.shake - dt * 3.2); this.drift += dt; const s = save().set.calm ? 0 : this.shake * 0.35, w = Math.sin(this.drift * 0.5) * 0.12;
     this.cam.position.set(this.cp.x + w + rnd(s), this.cp.y + rnd(s), this.cp.z); this.cam.lookAt(this.ct.x + rnd(s * 0.4), this.ct.y, this.ct.z); this.cam.updateMatrixWorld(); U.hero.value.copy(this.v.get(this.ally)?.a.p ?? this.ct);
-    for (const x of this.v.values()) { const al = x.a.mat.uniforms.alpha; al.value += ((this.focus && !this.focus.has(x.u.uid) && x.u.side === 0 ? 0 : 1) - al.value) * (1 - Math.exp(-14 * dt)); x.a.shadow.visible = al.value > 0.5; x.a.update(dt, this.cam, 0.5); x.a.body.renderOrder = 10 + x.a.p.z * 0.05; if (x.aura !== undefined && !x.u.dead && Math.random() < dt * 5) aura(this.fx, x.a.p, x.aura); if (x.u.frozen && Math.random() < dt * 6) this.fx.add('shard', x.a.p.clone().add(new V(rnd(1.2), Math.random() * x.h, 0.2)), '#8fb6ff', { s0: 0.4, s1: 0.1, d: 0.6 }); for (const b of x.u.buffs) if (b.k === 'dot' && Math.random() < dt * 4) this.fx.add(ELFX[b.el ?? 'nerofumo'], x.a.p.clone().add(new V(rnd(1), Math.random() * x.h, 0.2)), ELEMENTS[b.el ?? 'nerofumo'].fx, { s0: 0.1, s1: 0.3, d: 0.7, v: [0, 1, 0] }); }
+    for (const x of this.v.values()) { const al = x.a.u.alpha; al.value += ((this.solo && !this.solo.has(x.u.uid) && x.u.side === 0 ? 0 : 1) - al.value) * (1 - Math.exp(-14 * dt)); x.a.group.visible = al.value > 0.4 && (x.a.u.gone.value as number) < 1; x.a.update(dt); if (x.aura !== undefined && !x.u.dead && Math.random() < dt * 5) aura(this.fx, x.a.p, x.aura); if (x.u.frozen && Math.random() < dt * 6) this.fx.add('shard', x.a.p.clone().add(new V(rnd(1.2), Math.random() * x.h, 0.2)), '#8fb6ff', { s0: 0.4, s1: 0.1, d: 0.6 }); for (const b of x.u.buffs) if (b.k === 'dot' && Math.random() < dt * 4) this.fx.add(ELFX[b.el ?? 'nerofumo'], x.a.p.clone().add(new V(rnd(1), Math.random() * x.h, 0.2)), ELEMENTS[b.el ?? 'nerofumo'].fx, { s0: 0.1, s1: 0.3, d: 0.7, v: [0, 1, 0] }); }
     this.fx.update(dt, this.cam); if ((this.hudT += dt) > 0) { this.hudT = 0; this.place(); }
   }
+  focus(): [THREE.Vector3, number] { return [this.fc.set(0.1, 0.8, -0.2), 5.6]; } private fc = new V();
   dispose() { for (const x of this.v.values()) x.a.dispose(); this.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose?.()); }
   // ------------------------------------------------ interfaccia
   private build() {
@@ -115,7 +115,7 @@ export class BattleView implements View {
   // ------------------------------------------------ ciclo
   private ms = (n: number) => new Promise<void>(r => { let left = n; let t0 = performance.now(); const f = (t: number) => { const d = Math.min(60, t - t0); t0 = t; if (!this.stage.paused) left -= d * this.stage.timeScale; left <= 0 ? r() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
   async start(): Promise<Result> {
-    this.stage.set(this, true); U.fog.value.set(this.theme.bg); U.fogR.value.set(this.theme.fog[0] + 11, this.theme.fog[1] + 14); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
+    this.stage.set(this, true); mood(this.theme); lampsAt(this.scene.userData.lamps as Lamp[]); U.fogR.value.set(this.theme.fog[0] + 2, this.theme.fog[1] + 6); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
     for (const x of this.v.values()) { const d = x.u.side ? 1 : -1; x.a.p.x += d * 5; x.a.anim.play(x.u.side ? 'mobAtk' : 'dash'); void this.glide(x, x.home, 260); }
     this.big(this.set.ambush ? 'Ambush' : this.set.ambushed ? 'Ambushed' : this.o.boss ? 'First Reader' : 'Braced'); sfx('enter'); await this.ms(850);
     const S = this.sim; let guard = 0;
@@ -160,20 +160,20 @@ export class BattleView implements View {
     this.sync();
   }
   private async action(e: Extract<Ev, { t: 'act' }>, rest: Ev[]) {
-    const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, D = CLIPS[clip].dur * 1000, calm = save().set.calm;
+    const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, C = clipOf(u.id, clip), D = C.dur * 1000, calm = save().set.calm;
     if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
-    const big = e.kind === 'ult', self = !off; if (off && !u.side) this.focus = new Set([e.u]);
+    const big = e.kind === 'ult', self = !off; if (off && !u.side) this.solo = new Set([e.u]);
     if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.95 : 1));
     if (off && !ranged) { const to = e.all ? new V(0.2 * dir, 0, u.side ? 0.6 : -0.9) : main.home.clone().add(new V(-dir * (1.15 + (main.h > 3 ? 0.7 : 0)), 0, 0.35 * dir)); if (!u.side) { a.a.anim.play('dash'); sfx('dash'); for (let k = 0; k < 5; k++) this.fx.add('line', a.a.p.clone().add(new V(rnd(), 0.4 + Math.random() * 1.4, 0.2)), k % 2 ? a.col : '#120d14', { s0: 1.8, s1: 0.3, d: 0.3, r: 0.5 }); } await this.glide(a, to, u.side ? 200 : 150); }
     a.a.anim.play(clip); if (ranged && !self) for (let k = 0; k < 10; k++) this.fx.add(ELFX[u.el], a.a.p.clone().add(new V(rnd(1.6), Math.random() * 2.2, 0.2)), a.col, { s0: 0.1, s1: 0.5, d: 0.45, v: [0, 1.6, 0], r: Math.random() * 6 });
-    await this.ms(D * (clip === 'punch' ? 0.26 : 0.38)); if (off && !ranged) sfx('slash');
+    await this.ms((C.hit ?? D * 0.00038) * 1000); if (off && !ranged) sfx('slash');
     const hits = rest.filter(x => x.t === 'hit').length; let seen = 0, chain = 0;
     if (off && ranged) for (const f of foes) { this.fx.add('ring', f.home.clone().setY(0.08), a.col, { s0: 0.5, s1: 3.4, d: 0.5, flat: true }); for (let k = 0; k < 5; k++) this.fx.add(ELFX[u.el], f.home.clone().add(new V(rnd(1.4), 2.6 + Math.random(), 0.2)), a.col, { s0: 0.7, s1: 0.3, d: 0.3, v: [0, -7, 0], r: Math.random() * 6 }); }
     const group = foes.length > 1; for (const x of rest) {
       if (x.t === 'hit') { this.hit(x, a, big, clip); seen++; chain++; if (group && chain % foes.length) continue; if (!calm && (x.crit || big)) { const ts = this.stage.timeScale; this.stage.timeScale = 0.06; await wait(big ? 70 : 55); this.stage.timeScale = ts; } if (seen < hits) await this.ms(group ? 130 : 105); } else await this.one(x, true);
     }
     this.sync(); if (self) { this.fx.add('ring', a.home.clone().setY(0.1), a.col, { s0: 0.6, s1: 4, d: 0.6, flat: true }); }
-    await this.ms(self ? 420 : big ? 420 : 240); if (off && !ranged && !u.dead) { await this.glide(a, a.home, 190); } else if (!u.dead) a.a.p.copy(a.home); this.focus = undefined; if (u.side || this.sim.active?.uid !== u.uid) this.wide(6);
+    await this.ms(self ? 420 : big ? 420 : 240); if (off && !ranged && !u.dead) { await this.glide(a, a.home, 190); } else if (!u.dead) a.a.p.copy(a.home); this.solo = undefined; if (u.side || this.sim.active?.uid !== u.uid) this.wide(6);
   }
   private hit(x: Extract<Ev, { t: 'hit' }>, a: Vu, big: boolean, clip: string) {
     const d = this.v.get(x.u)!, col = d.u.side ? a.col : '#e5342b', at = d.a.p.clone().add(new V(rnd(0.4), d.h * 0.5, 0.35)); d.a.flash('#ffffff', 1); if (!d.u.dead && d.a.anim.clip !== 'ko') d.a.anim.play(d.u.side ? 'mobHit' : 'hit');
@@ -186,11 +186,11 @@ export class BattleView implements View {
     switch (e.t) {
       case 'dot': this.num(x!, String(e.dmg), 'sm', ELEMENTS[e.el].fx); x!.a.flash(ELEMENTS[e.el].fx, 0.8); this.fx.spray(ELFX[e.el], x!.a.p.clone().setY(x!.h / 2), ELEMENTS[e.el].fx, 7, 3); sfx('debuff'); this.sync(); await this.ms(320); break;
       case 'break': { this.big('Break'); sfx('break'); buzz('heavy'); this.shake = 1.2; const at = x!.a.p.clone().setY(x!.h / 2); this.fx.spray('shard', at, '#ffffff', 16, 9, { s0: 0.5 }); this.fx.add('ring', at, ELEMENTS[e.el].fx, { s0: 0.5, s1: 7, d: 0.5 }); this.fx.add('burst', at, '#120d14', { s0: 1, s1: 5, d: 0.28 }); x!.a.anim.rest('mobBreak'); x!.a.anim.play('mobBreak'); if (!save().set.calm) { const t = this.stage.timeScale; this.stage.timeScale = 0.05; await wait(110); this.stage.timeScale = t; } await this.ms(240); break; }
-      case 'recover': x!.a.anim.rest('mob'); x!.a.anim.clip = 'mob'; this.num(x!, 'Rises again', 'tx'); this.sync(); await this.ms(200); break;
+      case 'recover': x!.a.anim.rest('mob'); this.num(x!, 'Rises again', 'tx'); this.sync(); await this.ms(200); break;
       case 'heal': this.num(x!, '+' + e.v, 'he'); for (let i = 0; i < 6; i++) this.fx.add('cross', x!.a.p.clone().add(new V(rnd(1.2), Math.random() * 1.6, 0.3)), '#8df08d', { s0: 0.1, s1: 0.5, d: 0.6, v: [0, 1.4, 0] }); sfx('heal'); this.sync(); await this.ms(inAct ? 70 : 220); break;
       case 'shield': this.num(x!, 'Shield', 'tx', '#8fd8ff'); this.fx.add('ring', x!.a.p.clone().setY(1), '#8fd8ff', { s0: 0.4, s1: 3, d: 0.5 }); sfx('shield'); this.sync(); await this.ms(70); break;
       case 'buff': { const g = e.v > 0 && e.k !== 'vuln' && e.k !== 'dot'; this.num(x!, BN[e.k]?.[g ? 0 : 1] ?? e.k, 'tx', g ? '#ffe14a' : '#e0a3ff'); this.fx.add(g ? 'line' : 'splat', x!.a.p.clone().add(new V(0, 1, 0.3)), g ? '#ffe14a' : '#8a3fc4', { s0: 0.3, s1: 1.6, d: 0.4, r: 1.57 }); sfx(g ? 'buff' : 'debuff'); await this.ms(60); break; }
-      case 'ko': { const v = x!; this.sync(); sfx('ko'); if (v.u.side) { v.a.flash('#ffffff', 1); this.fx.spray('glyph', v.a.p.clone().setY(v.h / 2), '#120d14', 12, 6, { s0: 0.6, g: -3 }); this.fx.spray('page', v.a.p.clone().setY(v.h / 2), '#f4ead6', 7, 5, { s0: 0.6, g: -3 }); const g = v.a.mat.uniforms.gone; const f = () => { g.value = Math.min(1, g.value + 0.045); g.value < 1 ? requestAnimationFrame(f) : (v.a.group.visible = false); }; f(); } else { v.a.anim.play('ko'); } await this.ms(180); break; }
+      case 'ko': { const v = x!; this.sync(); sfx('ko'); if (v.u.side) { v.a.flash('#ffffff', 1); this.fx.spray('glyph', v.a.p.clone().setY(v.h / 2), '#120d14', 12, 6, { s0: 0.6, g: -3 }); this.fx.spray('page', v.a.p.clone().setY(v.h / 2), '#f4ead6', 7, 5, { s0: 0.6, g: -3 }); const g = v.a.u.gone as { value: number }; const f = () => { g.value = Math.min(1, g.value + 0.045); g.value < 1 ? requestAnimationFrame(f) : (v.a.group.visible = false); }; f(); } else { v.a.anim.play('ko'); } await this.ms(180); break; }
       case 'revive': this.big('Not like this'); x!.a.flash('#c06bff', 1); sfx('heal'); this.sync(); await this.ms(420); break;
       case 'skip': this.num(x!, e.why, 'tx', '#8fb6ff'); this.fx.spray('shard', x!.a.p.clone().setY(1), '#8fb6ff', 10, 5); sfx('break'); await this.ms(420); break;
       case 'charge': { this.call(e.move + '…', true); sfx('charge'); this.cset([x!.home.x - 1.8, 2.4, x!.home.z + 8], [x!.home.x, x!.h * 0.55, x!.home.z], 4); for (let i = 0; i < 26; i++) { const q = Math.random() * 6.28; this.fx.add('glyph', x!.home.clone().add(new V(Math.cos(q) * 3, 2 + Math.sin(q) * 2.4, 0.4)), i % 2 ? '#e3b04b' : '#e5342b', { s0: 0.7, s1: 0.1, d: 0.9, v: [-Math.cos(q) * 3, -Math.sin(q) * 2.4, 0] }); await this.ms(30); } this.num(x!, 'Break it before its next turn!', 'tx', '#ffe14a'); await this.ms(500); this.wide(); break; }

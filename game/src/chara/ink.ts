@@ -2,7 +2,8 @@ import * as THREE from 'three';
 /** Material slots of a character. Colours live in a palette texture so garments can be re-dyed without rebuilding the mesh. */
 export interface Mat { c: string; /** shade colour, default derived */ s?: string; /** gloss 0..1 */ g?: number; /** 0 cloth, 1 hair, 2 metal, 3 skin, 4 glow, 5 leather */ k?: number; /** pattern id */ p?: number; pc?: string }
 export const PATTERNS = 11;
-const lin = (h: string) => { const c = new THREE.Color(h); c.convertLinearToSRGB(); return c; };
+/** Raw sRGB triplet, whatever three's colour management says. */
+export const lin = (h: string) => { const c = new THREE.Color(h); if (THREE.ColorManagement.enabled) c.convertLinearToSRGB(); return c; };
 /** Shade is never grey: it slides toward violet and drops hard, like spot blacks on a page. */
 export function shadeOf(m: Mat): THREE.Color { if (m.s) return lin(m.s); const c = lin(m.c), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); if (m.k === 3) return c.clone().multiply(new THREE.Color(0.66, 0.43, 0.5)); if (m.k === 4) return c.clone().multiplyScalar(0.8); const o = c.clone().lerp(new THREE.Color(0.2, 0.09, 0.3), 0.2).multiplyScalar(m.k === 2 ? 0.34 : 0.42); return o; }
 export function palTex(M: Mat[], old?: THREE.DataTexture): THREE.DataTexture {
@@ -11,19 +12,19 @@ export function palTex(M: Mat[], old?: THREE.DataTexture): THREE.DataTexture {
 }
 /** Shared by every character in one renderer/view. */
 export interface Light { dir: THREE.Vector3; key: THREE.Color; amb: THREE.Color; rim: THREE.Color; rimDir: THREE.Vector3; ink: THREE.Color; fog: THREE.Color; fogN: number; fogF: number }
-export const newLight = (): Light => ({ dir: new THREE.Vector3(-0.42, 0.62, 0.72).normalize(), key: new THREE.Color(1, 1, 1), amb: new THREE.Color(1, 1, 1), rim: new THREE.Color('#ff4a3a').convertLinearToSRGB(), rimDir: new THREE.Vector3(0.9, 0.25, -0.5).normalize(), ink: new THREE.Color('#09060c').convertLinearToSRGB(), fog: new THREE.Color(0, 0, 0), fogN: 1e3, fogF: 2e3 });
+export const newLight = (): Light => ({ dir: new THREE.Vector3(-0.42, 0.62, 0.72).normalize(), key: new THREE.Color(1, 1, 1), amb: new THREE.Color(1, 1, 1), rim: lin('#ff4a3a'), rimDir: new THREE.Vector3(0.9, 0.25, -0.5).normalize(), ink: lin('#09060c'), fog: new THREE.Color(0, 0, 0), fogN: 1e3, fogF: 2e3 });
 const VS = `
-attribute vec4 onor; attribute vec4 ids; attribute vec2 fuv; varying vec3 vN,vV,vB,vW; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS; uniform mat4 shM; uniform vec3 lDir;
+attribute vec4 onor; attribute vec4 ids; attribute vec2 fuv; varying vec3 vN,vV,vB,vW; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS; varying vec3 vP; uniform mat4 shM; uniform vec3 lDir; uniform vec4 lamps[8]; uniform vec3 lampC[8];
 #include <common>
 #include <skinning_pars_vertex>
 void main(){ vB=position; vI=ids; vU=fuv; vL=onor.w;
  mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w);
  mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; vec4 p=m*vec4(position,1.); vec3 n=mat3(m)*normal;
- vec4 w=modelMatrix*vec4(p.xyz,1.); vN=normalize(mat3(modelMatrix)*n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.?lDir*.045:vec3(0.)),1.); gl_Position=projectionMatrix*viewMatrix*w; }`;
+ vec4 w=modelMatrix*vec4(p.xyz,1.); vN=normalize(mat3(modelMatrix)*n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.?lDir*.045:vec3(0.)),1.); vP=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-w.xyz; float r=length(d)/lamps[i].w; if(r<1.) vP+=lampC[i]*(1.-r)*(1.-r)*max(0.,dot(vN,d/length(d))+.15); } gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const FS_COMMON = `
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
-const FS = `precision highp float; varying vec3 vN,vV,vB,vW; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS;
+const FS = `precision highp float; varying vec3 vN,vV,vB,vW,vP; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS;
 uniform sampler2D pal,face,shT; uniform vec3 lDir,key,amb,rim,rimDir,ink,fog,headC; uniform vec2 fogR; uniform float dotS,time,gone,dim,alpha,shOn,hatch,emi; uniform vec4 flash; uniform vec4 tint;
 ${FS_COMMON}
 float shad(){ if(shOn<.5) return 1.; vec3 q=vS.xyz/vS.w*.5+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.) return 1.; float s=0.; vec2 t=vec2(1./float(textureSize(shT,0).x)); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5)*t; s+=step(q.z-.0016,texture2D(shT,q.xy+o).r); } return smoothstep(.3,.7,s*.25); }
@@ -47,6 +48,7 @@ void main(){
  else if(gl>.01&&!isF){ o=mix(o,mix(col,vec3(1.),.55)*key,step(1.-gl*.11,nh)*sh); }
  float fr=1.-max(dot(N,V),0.); float rd=max(dot(N,rimDir),0.); float rl=smoothstep(.60,.65,fr*(.42+rd*.72))*step(.2,rd); if(k>1.5&&k<2.5) rl*=step(.86,fr); if(k<8.5) o=mix(o,rim*(k>2.5&&k<3.5?1.:.95)+col*.12,rl*(isF?.55:.9)*(ao*.6+.4));
  if(k>3.5&&k<4.5) o=col*(1.+emi*.6*(.7+.3*sin(time*3.+vB.y*20.)));
+ { float pl=max(vP.r,max(vP.g,vP.b)); if(pl>.02) o+=col*vP/pl*(step(.1,pl)*.16+step(.24,pl)*.22+step(.42,pl)*.3)*(ao*.6+.4); }
  o=mix(o,tint.rgb,tint.a); float fd=smoothstep(fogR.x,fogR.y,length(vV)); o=mix(o,fog,fd);
  o=mix(o,flash.rgb,flash.a); o*=1.-dim*.6;
  if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; if(q<gone*1.15+.07) o=mix(vec3(1.),rim,.5); }
@@ -62,7 +64,7 @@ const OFS = `precision highp float; varying vec3 vB; varying float vD; uniform v
 export type U = Record<string, THREE.IUniform>;
 /** Uniforms that belong to a view (light, fog, shadow map): shared by reference between all its characters. */
 export interface ViewU { u: U; o: U; light: Light }
-export function viewU(light = newLight()): ViewU { return { light, u: { lDir: { value: light.dir }, key: { value: light.key }, amb: { value: light.amb }, rim: { value: light.rim }, rimDir: { value: light.rimDir }, ink: { value: light.ink }, fog: { value: light.fog }, fogR: { value: new THREE.Vector2(1e3, 2e3) }, dotS: { value: 2 }, time: { value: 0 }, shT: { value: null }, shM: { value: new THREE.Matrix4() }, shOn: { value: 0 }, hatch: { value: 1 } }, o: { width: { value: 2.2 }, res: { value: new THREE.Vector2(1, 1) } } }; }
+export function viewU(light = newLight()): ViewU { return { light, u: { lDir: { value: light.dir }, key: { value: light.key }, amb: { value: light.amb }, rim: { value: light.rim }, rimDir: { value: light.rimDir }, ink: { value: light.ink }, fog: { value: light.fog }, fogR: { value: new THREE.Vector2(1e3, 2e3) }, dotS: { value: 2 }, time: { value: 0 }, shT: { value: null }, shM: { value: new THREE.Matrix4() }, shOn: { value: 0 }, hatch: { value: 1 }, lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, lampC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) } }, o: { width: { value: 2.2 }, res: { value: new THREE.Vector2(1, 1) } } }; }
 export function inkMats(v: ViewU, pal: THREE.Texture, face: THREE.Texture, headC: THREE.Vector3) {
   const own: U = { pal: { value: pal }, face: { value: face }, headC: { value: headC }, gone: { value: 0 }, dim: { value: 0 }, alpha: { value: 1 }, emi: { value: 0 }, flash: { value: new THREE.Vector4(1, 1, 1, 0) }, tint: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const main = new THREE.ShaderMaterial({ uniforms: { ...v.u, ...own }, vertexShader: VS, fragmentShader: FS, side: THREE.FrontSide });

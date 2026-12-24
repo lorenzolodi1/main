@@ -3,7 +3,13 @@ import { newLight, viewU, type Light, type ViewU } from './ink';
 const DV = `
 #include <common>
 #include <skinning_pars_vertex>
-void main(){ mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4((m*vec4(position,1.)).xyz,1.); }`;
+void main(){
+#ifdef USE_SKINNING
+ mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4((m*vec4(position,1.)).xyz,1.);
+#else
+ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);
+#endif
+}`;
 /** One crisp shadow map shared by a whole view. Casters live on layer 1. */
 export class Shadow {
   rt: THREE.WebGLRenderTarget; cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 30); mat = new THREE.ShaderMaterial({ vertexShader: DV, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', side: THREE.DoubleSide }); on = true;
