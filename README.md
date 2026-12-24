@@ -6,7 +6,7 @@ Gacha a turni in verticale per Android. Titolo provvisorio.
 |---|---|
 | `game/` | Il gioco: TypeScript, three.js e Vite. Una pagina HTML da 1,2 MB più circa 15 MB di pacchetti (personaggi 3D, musica, voci) |
 | `app/` | Il guscio Android (Expo): salvataggio nativo, vibrazione, tasto Indietro, aggiornamenti via rete |
-| `docs/` | [Mondo e trama](docs/mondo.md) · [Personaggi](docs/personaggi.md) · [Regole e arte](docs/gioco.md) · [Tecnica e pubblicazione](docs/tecnica.md) |
+| `docs/` | [Mondo e trama](docs/mondo.md) · [Personaggi](docs/personaggi.md) · [Regole e arte](docs/gioco.md) · [Tecnica e pubblicazione](docs/tecnica.md) · [Consegna degli asset](docs/consegna.md) |
 
 ## Provarlo sul computer
 

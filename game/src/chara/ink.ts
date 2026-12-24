@@ -20,7 +20,7 @@ attribute vec4 onor; attribute vec4 ids; attribute vec2 fuv; varying vec3 vN,vV,
 void main(){ vB=position; vI=ids; vU=fuv; vL=onor.w;
  mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w);
  mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; vec4 p=m*vec4(position,1.); vec3 n=mat3(m)*normal;
- vec4 w=vec4(p.xyz,1.); vN=normalize(n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.?lDir*.045:vec3(0.)),1.); vP=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-w.xyz; float r=length(d)/lamps[i].w; if(r<1.) vP+=lampC[i]*(1.-r)*(1.-r)*max(0.,dot(vN,d/length(d))+.15); } gl_Position=projectionMatrix*viewMatrix*w; }`;
+ vec4 w=vec4(p.xyz,1.); vN=normalize(n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.&&ids.x<201.5?lDir*.045:vec3(0.)),1.); vP=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-w.xyz; float r=length(d)/lamps[i].w; if(r<1.) vP+=lampC[i]*(1.-r)*(1.-r)*max(0.,dot(vN,d/length(d))+.15); } gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const FS_COMMON = `
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
@@ -31,8 +31,9 @@ float shad(){ if(shOn<.5) return 1.; vec3 q=vS.xyz/vS.w*.5+.5; if(q.x<0.||q.y<0.
 float pat(float id,vec3 b){ vec2 p=vec2(atan(b.x,b.z)*.18+b.x*.4,b.y); if(id<1.5) return step(.5,fract((p.x+p.y)*18.)); if(id<2.5){ vec2 q=fract(vec2(p.x+p.y,p.x-p.y)*26.)-.5; return step(length(q),.26); } if(id<3.5) return step(.78,fract(p.y*22.+sin(p.x*30.)*.25)); if(id<4.5) return max(step(.8,fract(p.x*13.)),step(.8,fract(p.y*13.))); if(id<5.5){ vec2 q=floor(p*15.); return mod(q.x+q.y,2.); } if(id<6.5) return step(.62,n3(b*vec3(20.,60.,20.))); if(id<7.5){ vec2 q=fract(p*9.)-.5; return step(abs(q.x+sin(q.y*18.)*.16),.06); } if(id<8.5){ vec2 q=fract(p*11.)-.5; float a=atan(q.y,q.x); return step(length(q),.16+.13*cos(a*5.)); } if(id<9.5){ vec2 q=fract(p*8.)-.5; float e=length(q*vec2(1.,1.9)); return step(e,.36)-step(e,.28)+step(length(q),.1); } return step(.55,n3(b*vec3(34.,9.,34.))); }
 void main(){
  float mi=floor(vI.x+.5); vec3 N=normalize(vN),V=normalize(vV); if(!gl_FrontFacing) N=-N;
- vec4 c0,c1; float k; bool isF=mi>199.; vec3 col,shd; float gl=0.;
- if(isF){ c0=texture2D(face,vU); if(c0.a<.5) discard; col=c0.rgb; k=mi>200.5?9.:3.; shd=mi>200.5?col*vec3(.62,.52,.68):col*vec3(.66,.43,.5); }
+ vec4 c0,c1; float k; bool isX=mi>201.5,isF=mi>199.&&!isX; vec3 col,shd; float gl=0.;
+ if(isX){ c0=texture2D(face,vU); if(c0.a<.5) discard; col=c0.rgb; k=0.; shd=mix(col,vec3(.2,.09,.3),.2)*.44; } // a delivered body: painted by its own texture, lit and inked like everyone else
+ else if(isF){ c0=texture2D(face,vU); if(c0.a<.5) discard; col=c0.rgb; k=mi>200.5?9.:3.; shd=mi>200.5?col*vec3(.62,.52,.68):col*vec3(.66,.43,.5); }
  else { vec2 u=vec2((mi+.5)/64.,.125); c0=texture2D(pal,u); c1=texture2D(pal,u+vec2(0.,.25)); vec4 c2=texture2D(pal,u+vec2(0.,.5)); col=c0.rgb; shd=c1.rgb; gl=c0.a; k=floor(c1.a*255./20.+.5); float pi=floor(c2.a*255./20.+.5); if(pi>.5){ float q=pat(pi,vB); col=mix(col,c2.rgb,q); shd=mix(shd,c2.rgb*.38,q); } }
  float ao=vI.y/255., fo=vI.z/255.; vec3 L=lDir;
  float nl=dot(N,L);
@@ -59,7 +60,7 @@ attribute vec4 onor; attribute vec4 ids; varying vec3 vB; varying float vD,vH; u
 #include <skinning_pars_vertex>
 void main(){ vB=position; mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw;
  vec4 p=m*vec4(position,1.); vec3 n=normalize(mat3(viewMatrix)*mat3(m)*onor.xyz); vec4 v=viewMatrix*vec4(p.xyz,1.); float d=-v.z; float w=width*onor.w*(.72+.5*sin(position.x*31.+position.y*23.+position.z*27.)*.5+.14); 
- vec4 c=projectionMatrix*v; vec2 e=(projectionMatrix*vec4(n,0.)).xy; float el=length(n.xy); e=length(e)>1e-5?normalize(e*res)*smoothstep(.04,.5,el):vec2(0.); c.xy+=e/res*2.*w*c.w; c.z+=(ids.x>199.?.0028:.00012)*c.w; vH=onor.w<.02?1.:0.; vD=d; gl_Position=c; }`;
+ vec4 c=projectionMatrix*v; vec2 e=(projectionMatrix*vec4(n,0.)).xy; float el=length(n.xy); e=length(e)>1e-5?normalize(e*res)*smoothstep(.04,.5,el):vec2(0.); c.xy+=e/res*2.*w*c.w; c.z+=(ids.x>199.&&ids.x<201.5?.0028:.00012)*c.w; vH=onor.w<.02?1.:0.; vD=d; gl_Position=c; }`;
 const OFS = `precision highp float; varying vec3 vB; varying float vD,vH; uniform vec3 ink,fog,flashC; uniform vec2 fogR; uniform float gone,alpha,fl; ${FS_COMMON} void main(){ if(vH>.02) discard; if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; } gl_FragColor=vec4(mix(mix(ink,fog,smoothstep(fogR.x,fogR.y,vD)),flashC,fl),1.)*alpha; }`;
 export type U = Record<string, THREE.IUniform>;
 /** Uniforms that belong to a view (light, fog, shadow map): shared by reference between all its characters. */

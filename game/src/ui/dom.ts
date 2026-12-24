@@ -29,10 +29,24 @@ const IC: Record<string, string> = {
 export const icon = (n: string, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 32 32" stroke="#120d14" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${IC[n] ?? IC.star}</svg>`;
 export const elIcon = (e: string) => { const c: Record<string, [string, string]> = { cinabro: ['#e5342b', 'M16 5c5 6 8 9 8 14a8 8 0 0 1-16 0c0-3 2-5 4-7 0 3 2 4 3 4 1-4-1-7 1-11z'], cobalto: ['#3b66e8', 'M16 4v24M6 10l20 12M26 10L6 22'], zolfo: ['#f0b41c', 'M19 3L8 18h7l-3 11 12-16h-7z'], verderame: ['#219c84', 'M5 13h15a4 4 0 1 0-4-4M5 19h19a4 4 0 1 1-4 4M5 25h8'], porpora: ['#8a3fc4', 'M16 5l9 11-9 11-9-11zM16 12v8'], biacca: ['#f4ead6', 'M16 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'], nerofumo: ['#3a3048', 'M22 6a11 11 0 1 0 4 15A9 9 0 0 1 22 6z'] }; const [k, d] = c[e]; const ln = e === 'cobalto' || e === 'verderame'; return `<svg class="eli" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0l14 8v16l-14 8L2 24V8z" fill="#120d14"/><path d="M16 2.6l11.6 6.7v13.4L16 29.4 4.4 22.7V9.3z" fill="${k}"/><path transform="translate(4.8 4.8) scale(.7)" d="${d}" fill="${ln ? 'none' : e === 'biacca' ? '#120d14' : '#fff'}" stroke="${ln ? '#fff' : 'none'}" stroke-width="3.4" stroke-linecap="round"/></svg>`; };
 export const stars = (n: number) => `<span class="stars">${icon('star').repeat(n)}</span>`;
-export function toast(html: string, cls = '') { const t = el(`<div class="toast ${cls}"><div>${html}</div></div>`); $('#toasts').append(t); setTimeout(() => t.classList.add('out'), 2300); setTimeout(() => t.remove(), 2700); }
-/** Transizione a strappo: tre lame di carta attraversano lo schermo. `mid` gira quando è tutto coperto. */
-let busy = false;
+/** How long a line must stay on screen to be read, in ms. One rule for the whole game. */
+export const readMs = (t: string, min = 1500) => Math.max(min, 850 + 55 * t.replace(/<[^>]*>|&\w+;/g, '').length);
+let busy = false, queue: (() => void)[] = [];
+/** Small slips near the top. They never play under a transition: they wait for it to pass. */
+export function toast(html: string, cls = '') {
+  if (busy) { queue.push(() => toast(html, cls)); return; }
+  const t = el(`<div class="toast ${cls}"><div>${html}</div></div>`), n = readMs(html, 2600); $('#toasts').append(t); setTimeout(() => t.classList.add('out'), n); setTimeout(() => t.remove(), n + 400);
+}
+export interface Banner { loot: (chips: string[]) => void; out: () => Promise<void> }
+/** Large lettering over everything, world included: it survives the change of scene beneath it and leaves only when read. */
+export function banner(word: string, chips: string[] = []): Banner {
+  let due = performance.now() + readMs(word); const e = el(`<div class="bnr"><div class="bw" style="font-size:${Math.min(1.7, 11.5 / word.length).toFixed(2)}rem">${ransom(word, { bare: 0 })}</div><div class="bl"></div></div>`); $('#app').append(e);
+  const loot = (c: string[]) => { $('.bl', e).innerHTML = c.map((x, i) => `<span style="--i:${i}">${x}</span>`).join(''); if (c.length) due = Math.max(due, performance.now() + 1200 + 200 * c.length); }; loot(chips);
+  return { loot, async out() { await wait(Math.max(0, due - performance.now())); e.classList.add('out'); await wait(320); e.remove(); } };
+}
+/** Transizione a strappo: tre lame di carta attraversano lo schermo. `mid` gira quando è tutto coperto.
+ *  The word outlives the blades: it stays over the new place for a moment, and only then the promise resolves. */
 export async function wipe(mid: () => void | Promise<void>, word = '') {
-  if (busy) { await mid(); return; } busy = true; sfx('wipe'); const w = el(`<div class="wipe"><b></b><b></b><b></b>${word ? `<div class="wword">${ransom(word, { bare: 0 })}</div>` : ''}</div>`); $('#app').append(w); await wait(330);
-  try { await mid(); } finally { await wait(word ? 260 : 40); w.classList.add('go'); busy = false; setTimeout(() => w.remove(), 460); }
+  if (busy) { await mid(); return; } busy = true; sfx('wipe'); const w = el('<div class="wipe"><b></b><b></b><b></b></div>'); $('#app').append(w); await wait(word ? 180 : 330); const b = word ? banner(word) : undefined, t0 = performance.now(); if (b) await wait(150);
+  try { await mid(); } finally { await wait(b ? Math.max(40, 700 - (performance.now() - t0)) : 40); w.classList.add('go'); busy = false; setTimeout(() => w.remove(), 460); const q = queue; queue = []; if (q.length) setTimeout(() => q.forEach(f => f()), 300); if (b) { await wait(620); await b.out(); } }
 }

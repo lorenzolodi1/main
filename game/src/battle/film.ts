@@ -72,8 +72,8 @@ export class Reel implements View {
   dispose() { this.me.dispose(); for (const e of this.extras) e.dispose(); this.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose?.()); }
 }
 /** Sets the room: body, objects, light. */
-export async function prepare(id: string, film: Film, top: HTMLElement): Promise<Reel> {
-  CLIPS[id + '.film'] = film.clip; const me = await Actor.make(id, { base: 'idle', lod: 0 }); me.fps = 60; me.weapon(film.weapon !== false); me.trailCol = CHAR[id] ? ELEMENTS[CHAR[id].el].fx : '#e5342b'; const r = new Reel(me, film, top); me.addTrail(r.scene); if (me.trail) me.trail.life = 0.3; await film.build?.(r); return r;
+export async function prepare(id: string, film: Film, top: HTMLElement, skin?: string): Promise<Reel> {
+  CLIPS[id + '.film'] = film.clip; const me = await Actor.make(id, { base: 'idle', lod: 0, skin }); me.fps = 60; me.weapon(film.weapon !== false); me.trailCol = CHAR[id] ? ELEMENTS[CHAR[id].el].fx : '#e5342b'; const r = new Reel(me, film, top); me.addTrail(r.scene); if (me.trail) me.trail.life = 0.3; await film.build?.(r); return r;
 }
 export function light(r: Reel) {
   const f = r.film, c = CHAR[r.me.id]; r.pal(f.pal, f.bg); U.fogR.value.set(14, 40); U.stain.value = 0; lampsAt(f.lamps ?? []); U.wKey.value.set('#e4dce6'); U.wAmb.value.set('#5a4d68'); lightTo({ dir: [-0.45, 0.62, 0.62], key: f.key ?? '#fff4ea', amb: f.amb ?? '#a896c4', rim: f.rim ?? (c ? ELEMENTS[c.el].fx : '#ff4a3a'), rimDir: [0.8, 0.3, -0.5] }); r.me.anim.play('film', { fade: 0.001 }); r.update(0.001); for (let i = 0; i < 20; i++) r.me.rig.springs(1 / 30);

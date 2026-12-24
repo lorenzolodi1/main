@@ -17,19 +17,19 @@ export type Ev =
   | { t: 'dot'; u: string; dmg: number; el: Element } | { t: 'heal'; u: string; v: number } | { t: 'shield'; u: string; v: number } | { t: 'buff'; u: string; k: string; v: number }
   | { t: 'energy'; u: string } | { t: 'sp'; v: number } | { t: 'ko'; u: string } | { t: 'revive'; u: string } | { t: 'skip'; u: string; why: string } | { t: 'charge'; u: string; move: string }
   | { t: 'recover'; u: string } | { t: 'end'; win: boolean };
-export interface Setup { team: { id: string; lvl: number; dupes: number; hp?: number }[]; foes: { id: string; lvl: number }[]; gloss?: { k: GlossK; v: number }[]; ambush?: boolean; ambushed?: boolean }
+export interface Setup { free?: boolean; team: { id: string; lvl: number; dupes: number; hp?: number }[]; foes: { id: string; lvl: number }[]; gloss?: { k: GlossK; v: number }[]; ambush?: boolean; ambushed?: boolean }
 
 export function charStats(c: CharData, lvl: number, dupes: number) { const m = (1 + LEVEL.growth * (lvl - 1)) * (1 + LEVEL.dupe * dupes); return { hp: Math.round(c.base.hp * m), atk: Math.round(c.base.atk * m), def: Math.round(c.base.def * m), spd: c.base.spd, crit: c.base.crit }; }
 
 export class Battle {
   units: Unit[] = []; sp = 3; readonly maxSp = 5; ev: Ev[] = []; active?: Unit; over = false; win = false; stats = { breaks: 0, ults: 0, dmg: 0, turns: 0, crits: 0 };
-  private basics = 0; private saved = false; private g: Partial<Record<GlossK, number>> = {};
-  constructor(set: Setup, private r: Rng) {
+  private basics = 0; private saved = false; private g: Partial<Record<GlossK, number>> = {}; /** test edition: ultimates never run dry */ readonly free: boolean; private spent = new Set<string>();
+  constructor(set: Setup, private r: Rng) { this.free = !!set.free;
     for (const x of set.gloss ?? []) this.g[x.k] = (this.g[x.k] ?? 0) + x.v;
     const G = this.g;
     set.team.forEach((t, i) => {
       const c = CHAR[t.id], s = charStats(c, t.lvl, t.dupes), max = Math.round(s.hp * (1 + (G.hp ?? 0)));
-      this.units.push({ uid: 'a' + i, id: c.id, name: c.name, side: 0, slot: i, el: c.el, lvl: t.lvl, ch: c, hp: Math.max(1, Math.round(max * (t.hp ?? 1))), maxHp: max, shield: Math.round(max * (G.shield ?? 0)), atk: s.atk * (1 + (G.atk ?? 0)), def: s.def, spd: s.spd * (1 + (G.spd ?? 0)), crit: s.crit + (G.crit ?? 0), energy: Math.min(c.energy, c.energy * 0.3 + (G.ult ?? 0)), maxEnergy: c.energy, tough: 0, maxTough: 0, broken: false, av: 0, buffs: [], frozen: false, charging: false, dead: false, turns: 0 });
+      this.units.push({ uid: 'a' + i, id: c.id, name: c.name, side: 0, slot: i, el: c.el, lvl: t.lvl, ch: c, hp: Math.max(1, Math.round(max * (t.hp ?? 1))), maxHp: max, shield: Math.round(max * (G.shield ?? 0)), atk: s.atk * (1 + (G.atk ?? 0)), def: s.def, spd: s.spd * (1 + (G.spd ?? 0)), crit: s.crit + (G.crit ?? 0), energy: set.free ? c.energy : Math.min(c.energy, c.energy * 0.3 + (G.ult ?? 0)), maxEnergy: c.energy, tough: 0, maxTough: 0, broken: false, av: 0, buffs: [], frozen: false, charging: false, dead: false, turns: 0 });
     });
     set.foes.forEach((e, i) => {
       const d = ENEMIES[e.id], hp = Math.round(d.hp * (1 + ENEMY_LVL_HP * (e.lvl - 1)));
@@ -58,7 +58,7 @@ export class Battle {
     if (this.over) return this.out();
     const u = this.units.filter(x => !x.dead).sort((a, b) => a.av - b.av || a.side - b.side)[0], dt = u.av;
     for (const x of this.units) if (!x.dead) x.av -= dt;
-    this.active = u; this.stats.turns++; u.turns++; this.ev.push({ t: 'turn', u: u.uid });
+    this.active = u; this.spent.delete(u.uid); this.stats.turns++; u.turns++; this.ev.push({ t: 'turn', u: u.uid });
     for (const b of [...u.buffs]) if (b.k === 'dot' && !u.dead) { const d = Math.max(1, Math.round(b.v * (1 + (u.side === 1 ? this.g.dot ?? 0 : 0)))); this.ev.push({ t: 'dot', u: u.uid, dmg: d, el: b.el ?? 'nerofumo' }); this.lose(u, d); }
     if (u.dead) { this.finish(u); return this.out(); }
     if (u.broken) { u.broken = false; u.tough = u.maxTough; this.ev.push({ t: 'recover', u: u.uid }); }
@@ -85,7 +85,7 @@ export class Battle {
   /** Mossa finale ("Firma"): si può interrompere qualunque turno, come in HSR. */
   ult(uid: string, target: string): Ev[] {
     const u = this.get(uid); if (this.over || u.dead || u.energy < u.maxEnergy) return [];
-    u.energy = 5; this.stats.ults++; this.ev.push({ t: 'energy', u: uid }); this.perform(u, u.ch!.ult, 'ult', target); this.check(); return this.out();
+    u.energy = this.free ? u.maxEnergy : 5; this.spent.add(uid); this.stats.ults++; this.ev.push({ t: 'energy', u: uid }); this.perform(u, u.ch!.ult, 'ult', target); this.check(); return this.out();
   }
   private targetFoe(uid: string) { const t = this.units.find(x => x.uid === uid); return t && t.side === 1 && !t.dead ? t : this.foes()[0]; }
   private perform(u: Unit, m: Move, kind: 'basic' | 'skill' | 'ult', target: string): number {
@@ -169,7 +169,7 @@ export class Battle {
   suggest(): { ult?: string; kind: 'basic' | 'skill'; target: string } {
     const f = this.foes(), T = this.team(), u = this.active!, foeFor = (x: Unit) => [...f].sort((a, b) => Number(b.en!.weak.includes(x.el)) - Number(a.en!.weak.includes(x.el)) || a.hp - b.hp)[0]?.uid;
     const carry = [...T].filter(x => x !== u).sort((a, b) => Number(b.ch!.role === 'bulino' || b.ch!.role === 'torchio') - Number(a.ch!.role === 'bulino' || a.ch!.role === 'torchio'))[0] ?? u, weakAlly = [...T].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-    const ready = T.find(x => x.energy >= x.maxEnergy);
+    const ready = T.find(x => x.energy >= x.maxEnergy && !(this.free && this.spent.has(x.uid))); // endless energy: auto still signs once per turn of each character
     const tf = (x: Unit, m: Move) => m.target === 'ally' ? (m.eff?.some(e => e.k === 'heal') ? weakAlly.uid : (x === u ? carry.uid : u.uid)) : m.target === 'team' || m.target === 'self' ? x.uid : foeFor(x);
     if (ready) return { ult: ready.uid, kind: 'basic', target: tf(ready, ready.ch!.ult) };
     const s = u.ch!.skill, heals = s.eff?.some(e => e.k === 'heal'), sh = s.eff?.some(e => e.k === 'shield'), dps = u.ch!.role === 'bulino' || u.ch!.role === 'torchio';

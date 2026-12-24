@@ -13,7 +13,7 @@ import { commit, pay, save } from './core/save';
 import { eventOn } from './core/clock';
 import { track } from './core/quests';
 import { pick, rng, type Rng } from './core/rng';
-import { $, $$, astrolabe, el, esc, icon, ransom, tap, toast, wait, wipe } from './ui/dom';
+import { $, $$, astrolabe, banner, el, esc, icon, ransom, tap, toast, wait, wipe } from './ui/dom';
 import { screen } from './ui/nav';
 import { face } from './ui/portrait';
 import { scene, talk } from './ui/dialog';
@@ -40,7 +40,8 @@ export class Run {
     commit(); const rows: [string, string, string][] = (Object.keys(this.loot) as Cur[]).filter(k => this.loot[k]).map(k => [CUR[k].icon, CUR[k].name + (k === 'piombini' && d2 ? ' (event ×2)' : ''), '+' + this.loot[k]]); rows.push(['sword', 'Damage dealt', this.stats.dmg.toLocaleString('en-GB')]);
     if (res !== 'quit' || rows.length > 1) { sfx(res === 'win' ? 'win' : 'lose'); await results(res === 'win', { hero: this.team[0], title: res === 'win' ? 'Still Written' : res === 'quit' ? 'Withdrawn' : 'Struck Out', rows, buttons: ['Return to the Alley'] }); } return res;
   }
-  give(o: Partial<Record<Cur, number>>, quiet = true) { for (const k in o) { const c = k as Cur, v = (o[c] ?? 0) * (c === 'piombini' && eventOn('doppio') ? 2 : c === 'pigmento' && eventOn('pigmento') ? 2 : 1); this.loot[c] += v; save().cur[c] += v; if (!quiet && v) toast(`${icon(CUR[c].icon)} ${CUR[c].name} +${v}`, 'gold'); } commit(); }
+  /** Adds to the purse and returns the slips to show; `quiet = false` drops them as a toast. */
+  give(o: Partial<Record<Cur, number>>, quiet = true): string[] { const out: string[] = []; for (const k in o) { const c = k as Cur, v = (o[c] ?? 0) * (c === 'piombini' && eventOn('doppio') ? 2 : c === 'pigmento' && eventOn('pigmento') ? 2 : 1); this.loot[c] += v; save().cur[c] += v; if (v) out.push(`${icon(CUR[c].icon)} ${CUR[c].name} +${v}`); } commit(); if (!quiet && out.length) toast(out.join(' &nbsp; '), 'gold'); return out; }
   // ------------------------------------------------ stanze
   private async enter(kind: RoomKind) {
     await wipe(async () => {
@@ -59,7 +60,7 @@ export class Run {
     const n = ['virgola', 'asterisco', 'parentesi', 'barrato']; if (this.mode === 'run1') return this.i === 0 ? [['virgola', 'virgola'], ['asterisco', 'virgola']] : k === 'elite' ? [['capolettera', 'virgola']] : [['parentesi', 'asterisco'], ['barrato', 'virgola']];
     if (k === 'elite') return [[pick(r, ['capolettera', 'legame']), pick(r, n), ...(this.i > 3 ? [pick(r, n)] : [])]]; return Array.from({ length: 2 }, () => Array.from({ length: Math.min(4, 2 + (r() < 0.35 + this.i * 0.09 ? 1 : 0) + (this.i > 3 && r() < 0.25 ? 1 : 0)) }, () => pick(r, n)));
   }
-  private chest(room: Room, x: number, z: number) { const c = room.addChest(x, z), s = { id: 'chest', label: 'Coffer', icon: 'star', x, z, r: 1.15, h: 0.7, far: 4, act: () => { if (c.open) return; c.open = true; room.spots = room.spots.filter(q => q !== s); room.scene.remove(c.mesh); room.fx.impact(new THREE.Vector3(x, 0.6, z), '#e3b04b', 1); room.fx.spray('page', new THREE.Vector3(x, 0.6, z), '#f4ead6', 10, 5, { s0: 0.5 }); sfx('coin'); buzz('medium'); this.give(REWARD.chest, false); } }; room.spots.push(s); room.solid.push({ x, z, r: 0.45 }); }
+  private chest(room: Room, x: number, z: number) { const c = room.addChest(x, z), s = { id: 'chest', label: 'Coffer', icon: 'star', x, z, r: 1.15, h: 0.7, far: 4, act: () => { if (c.open) return; c.open = true; room.spots = room.spots.filter(q => q !== s); room.scene.remove(c.mesh); room.fx.impact(new THREE.Vector3(x, 0.6, z), '#e3b04b', 1); room.fx.spray('page', new THREE.Vector3(x, 0.6, z), '#f4ead6', 10, 5, { s0: 0.5 }); sfx('coin'); buzz('medium'); void banner('Not empty', this.give(REWARD.chest)).out(); } }; room.spots.push(s); room.solid.push({ x, z, r: 0.45 }); }
   private prop(room: Room, kind: RoomKind, x: number, z: number) {
     const k = new Kit(); if (kind === 'rest') { const p = new Prop(k, room.theme, rng(3), room.lamps); p.lantern(x, 0.5, z); k.box(x, 0, z, 0.7, 0.45, 0.7, '#5a3a34', { front: 'wood', sides: 'wood', top: 'wood' }); room.lamps.push([x, 1.1, z + 0.2, 7, '#ffb45a']); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.4; k.box(x + Math.sin(a) * 1.5, 0, z + Math.cos(a) * 1.3, 0.62, 0.34, 0.4, room.theme.trim, { rotY: a, top: 'wood' }); } } else { const p = new Prop(k, room.theme, rng(3), room.lamps); p.coffin(x, z, Math.PI / 2); k.box(x, 0.45, z, 2.2, 0.05, 1, '#d8ccb8', { top: 'names', line: 0.02 }); for (let i = 0; i < 6; i++) k.box(x - 0.9 + i * 0.36, 0.5, z + (i % 2) * 0.2 - 0.1, 0.2, 0.1 + (i % 3) * 0.09, 0.26, ['#8d1a20', '#3a4468', '#d9a83e'][i % 3], { rotY: i, line: 0.018 }); p.candles(x - 1.4, z + 0.3, 5); p.candles(x + 1.4, z + 0.2, 6); }
     room.scene.add(k.build()); room.solid.push({ x, z, r: kind === 'rest' ? 0.7 : 1.1 }); const s = { id: kind, label: kind === 'rest' ? 'Rest by the lamp' : 'Dead men\'s Glosses', icon: KIND[kind].icon, x, z, r: 2, h: kind === 'rest' ? 1.2 : 2.6, hot: true, act: () => void (kind === 'rest' ? this.rest(s) : this.market(s)) }; room.spots.push(s);
@@ -86,17 +87,17 @@ export class Run {
     let view!: BattleView; const lv = this.foeLvl(), alive = this.team.filter(t => this.hp[t] > 0);
     await wipe(async () => { this.ui.unmount(); view = new BattleView(this.stage, { team: alive.map(id => ({ id, lvl: save().chars[id].lvl, dupes: save().chars[id].dupes, hp: this.hp[id] })), foes: f.ids.map(id => ({ id, lvl: lv })), gloss: this.gloss, ambush: amb === 'us', ambushed: amb === 'them' && this.r() < 0.5 }, room.theme, this.seed + this.i, { boss, tuto: save().runs === 0 && this.i === 0 && this.stats.wins === 0 }); await view.load(); this.stage.set(view, true); }, boss ? 'Minio' : '');
     const R = await view.start(); alive.forEach((id, k) => (this.hp[id] = R.hp[k])); this.stats.dmg += R.stats.dmg; track('break', R.stats.breaks); track('ult', R.stats.ults);
-    if (!R.win) { if (R.quit) for (const id of alive) this.hp[id] = Math.max(this.hp[id], 0.05); this.end?.(R.quit ? 'quit' : 'lose'); return; }
+    if (!R.win) { void R.word?.out(); if (R.quit) for (const id of alive) this.hp[id] = Math.max(this.hp[id], 0.05); this.end?.(R.quit ? 'quit' : 'lose'); return; }
     this.stats.wins++; track('win'); const rw = boss ? REWARD.boss : f.elite ? REWARD.elite : REWARD.fight; for (const id of this.team) if (this.hp[id] <= 0) this.hp[id] = 0.15; const hl = this.gloss.filter(g => g.k === 'heal').reduce((a, g) => a + g.v, 0); for (const id of this.team) this.hp[id] = Math.min(1, this.hp[id] + hl);
-    await wipe(() => { room.enter(); this.stage.set(room); room.removeFoe(f); room.zoomT = 1; music('margine'); this.refresh(); }); this.give(rw, false);
-    if (boss) { if (!save().seen.includes('postboss')) { await wait(300); await scene('minio_post'); save().seen.push('postboss'); } room.locked = false; this.busy = false; this.end?.('win'); return; }
-    if (!room.foes.length) { await wait(1100); await this.offer(f.elite ? 2 : 1); this.open(); this.refresh(); } room.locked = false; this.busy = false;
+    await wipe(() => { room.enter(); this.stage.set(room); room.removeFoe(f); room.zoomT = 1; music('margine'); this.refresh(); }); R.word?.loot(this.give(rw));
+    if (boss) { await R.word?.out(); if (!save().seen.includes('postboss')) { await wait(150); await scene('minio_post'); save().seen.push('postboss'); } room.locked = false; this.busy = false; this.end?.('win'); return; }
+    if (!room.foes.length) { await R.word?.out(); await this.offer(f.elite ? 2 : 1); this.open(); this.refresh(); } else void R.word?.out(); room.locked = false; this.busy = false;
   }
   /** Scelta di una Glossa fra tre: si sfoglia con lo swipe, si strappa verso l'alto (o si tocca). */
   private async offer(min = 1, n = 3): Promise<void> {
     const own = new Set(this.gloss.map(g => g.id)), pool = GLOSSES.filter(g => !own.has(g.id)); if (!pool.length) return; const L: Gloss[] = []; for (let q = 0; q < 200 && L.length < Math.min(n, pool.length); q++) { const g = pick(this.r, pool); if (L.includes(g)) continue; const w = g.r === 1 ? (min > 1 ? 0.35 : 1) : g.r === 2 ? 0.6 : min > 1 ? 0.4 : 0.14; if (this.r() < w || q > 150) L.push(g); }
     const s = screen(`${astrolabe('GLOSS·NOTE·MARGIN·VOICE·')}<div class="gls">${L.map((g, i) => `<button class="glc r${g.r}" style="--i:${i}"><div class="in"><span class="tag ${g.r === 3 ? 'gold' : g.r === 2 ? 'red' : ''}">${['', 'Common', 'Rare', 'Illuminated'][g.r]}</span><h3 style="font-size:${Math.min(0.78, 8.3 / g.name.length).toFixed(2)}rem">${ransom(g.name, { bare: 0.5 })}</h3><p>${esc(g.text)}</p><em>in the hand of: ${esc(g.author)}</em></div></button>`).join('')}</div>`, 'glo dark', { title: 'Glosses' }); sfx('page');
-    const g = await new Promise<Gloss>(r => $$('.glc', s.el).forEach((b, i) => tap(b, () => { b.classList.add('got'); r(L[i]); }, 'enter'))); this.gloss.push(g); sfx('buff'); buzz('success'); await wait(420); s.close(); this.refresh();
+    const g = await new Promise<Gloss>(r => $$('.glc', s.el).forEach((b, i) => tap(b, () => { b.classList.add('got'); r(L[i]); }, 'enter'))); this.gloss.push(g); sfx('buff'); buzz('success'); await wait(750); s.close(); this.refresh();
   }
   private async event(e: Ev0, sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: [[e.who, 'neutral', e.text]] }, { world: true, choices: e.ch.map(x => x[0]) }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(e.ch[c][1]); room.locked = false; }
   private heal(v: number) { for (const id of this.team) this.hp[id] = Math.min(1, Math.max(0.05, this.hp[id] + v)); this.refresh(); }

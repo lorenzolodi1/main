@@ -49,7 +49,7 @@ Prima di pubblicare sullo store conviene rileggerle con un occhio legale, soprat
 
 ## Fondi infiniti per i test
 
-In questa edizione ogni valuta è infinita. Si spegne da Options → "Endless funds"; il saldo vero resta intatto. **Prima di pubblicare** va messo `TEST_FUNDS = false` in `game/src/data/economy.ts`: toglie anche l'interruttore.
+In questa edizione ogni valuta è infinita e le ultimate sono sempre cariche. Si spegne tutto da Options → "Endless funds and ultimates" (le ultimate dalla battaglia successiva); il saldo vero resta intatto. **Prima di pubblicare** va messo `TEST_FUNDS = false` in `game/src/data/economy.ts`: toglie anche l'interruttore.
 
 ## Aggiornare
 

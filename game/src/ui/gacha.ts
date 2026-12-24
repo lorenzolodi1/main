@@ -11,7 +11,9 @@ import { buzz, music, sfx } from '../core/audio';
 import { RAR, look, patternDef, skinName, inkColor, auraKind } from '../art/cosmetics';
 import { Stage } from '../gfx/stage';
 import { loadChara } from '../chara/store';
-import { pressRoom, returns } from './pressroom';
+import { pressRoom, returns, type Worn } from './pressroom';
+import { aura } from '../world/roam';
+import { V3 } from '../battle/film';
 import { emit } from '../core/bus';
 
 export const wallet = (...c: Cur[]) => `<div class="wal">${c.map(k => `<span>${icon(CUR[k].icon)}${endless() ? '∞' : save().cur[k].toLocaleString('en-GB')}</span>`).join('')}</div>`;
@@ -47,15 +49,19 @@ function rates(host: HTMLElement) {
   <p><b>5★ available:</b> ${n5.join(', ')}.<br><b>4★ available:</b> ${G.pool4.map(i => CHAR[i].name).join(', ')}.</p>
   <h2>History</h2><p>Sheets printed: ${q.total}</p><table>${h.length ? h.slice(0, 60).map(x => `<tr><td>${x.s === 3 ? CUR[x.id as Cur]?.name : `<b>${esc(CHAR[x.id]?.name ?? x.id)}</b>`} ${x.s}★</td><td>${new Date(x.t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td></tr>`).join('') : '<tr><td>No sheets yet.</td><td></td></tr>'}</table>`);
 }
+/** One return on the main stage: the page tears, someone stands there, a tap lets them go. True = skip the rest. */
+async function stand(id: string, tier: number, html: string, w?: Worn): Promise<boolean> {
+  const app = $('#app'), st = Stage.main, back = st.view!, was = st.paused; let nx: () => void = () => {}, jump: () => void = () => {}, stood = false, all = false;
+  app.classList.add('cine'); const s = screen(html + '<button class="btn ink sk">Skip</button>', 'clr reveal s' + tier, { host: '#top', back: () => (stood ? nx() : jump()) }); s.el.querySelector('.back')?.remove(); s.el.append(el('<div class="flashw"></div>'));
+  const R = await returns(st, id, tier, s.el, back, w), next = new Promise<void>(d => (nx = d)); jump = R.jump; s.el.addEventListener('click', () => (stood ? nx() : jump())); tap($('.sk', s.el), () => { all = true; nx(); });
+  void R.landed.then(() => { stood = true; s.el.classList.add('stood'); }); await next; sfx('page'); R.end(); st.paused = was; app.classList.remove('cine'); s.close(); s.el.remove(); return all;
+}
 async function reveal(res: Grant[]) {
   let all = false; const show = res.filter(r => r.stars > 3 || res.length === 1);
   for (const r of show) {
     if (all && r.stars < 5) continue; const c = CHAR[r.id];
     if (!c) { await new Promise<void>(d => { const s = screen(`<div class="mat"><div style="font-size:4rem">${icon(CUR[r.id as Cur].icon)}</div><div style="font-size:1rem">${ransom(CUR[r.id as Cur].name, { cls: 'pop' })}</div><div class="an" style="font-size:.9rem">${r.bonus}</div><p>Nobody answered. The Press gave back what it had.</p></div>`, 'dark dots', { back: () => { s.close(); d(); } }); s.el.querySelector('.back')?.remove(); sfx('r3'); s.el.addEventListener('click', () => { s.close(); d(); }); }); continue; }
-    const app = $('#app'), st = Stage.main, back = st.view!, was = st.paused; let nx: () => void = () => {}, jump: () => void = () => {}, stood = false;
-    app.classList.add('cine'); const s = screen(`<div class="rvn"><div class="nm">${ransom(c.name, { cls: 'pop', bare: 0 })}</div><div class="tt">${elIcon(c.el)} ${esc(c.title)}</div>${stars(r.stars)} ${r.isNew ? '<span class="tag gold">New</span>' : `<span class="tag">${r.dupe > 6 ? r.bonus : 'Copy ' + r.dupe + ' of 6'}</span>`}</div><div class="rvq el"><span>“${esc(c.quote)}”</span></div><div class="rvr"><span class="tag red">${ROLES[c.role].name}</span></div><button class="btn ink sk">Skip</button>`, 'clr reveal s' + r.stars, { host: '#top', back: () => (stood ? nx() : jump()) }); s.el.querySelector('.back')?.remove(); s.el.append(el('<div class="flashw"></div>'));
-    const R = await returns(st, r.id, r.stars, s.el, back), next = new Promise<void>(d => (nx = d)); jump = R.jump; s.el.addEventListener('click', () => (stood ? nx() : jump())); tap($('.sk', s.el), () => { all = true; nx(); });
-    void R.landed.then(() => { stood = true; s.el.classList.add('stood'); }); await next; sfx('page'); R.end(); st.paused = was; app.classList.remove('cine'); s.close(); s.el.remove();
+    if (await stand(r.id, r.stars, `<div class="rvn"><div class="nm">${ransom(c.name, { cls: 'pop', bare: 0 })}</div><div class="tt">${elIcon(c.el)} ${esc(c.title)}</div>${stars(r.stars)} ${r.isNew ? '<span class="tag gold">New</span>' : `<span class="tag">${r.dupe > 6 ? r.bonus : 'Copy ' + r.dupe + ' of 6'}</span>`}</div><div class="rvq el"><span>“${esc(c.quote)}”</span></div><div class="rvr"><span class="tag red">${ROLES[c.role].name}</span></div>`)) all = true;
   }
   if (res.length > 1) await new Promise<void>(d => {
     const s = screen(`<div class="sum">${[...res].sort((a, b) => b.stars - a.stars).map((r, i) => `<div class="sc s${r.stars}" style="--i:${i}" data-i="${r.id}">${r.stars === 3 ? `<div class="mt">${icon(CUR[r.id as Cur].icon)}</div>` : ''}<b>${esc(r.stars === 3 ? CUR[r.id as Cur].name : CHAR[r.id].name)}</b><span>${r.stars === 3 ? r.bonus : r.isNew ? 'New' : '+1 copy'}</span></div>`).join('')}</div><div class="cen"><button class="btn red ok">Continue</button></div>`, 'dark dots', { title: 'Returned tonight', back: () => { s.close(); d(); } }); s.el.querySelector('.back')?.remove();
@@ -77,6 +83,18 @@ export function openAtelier(back: () => void, wardrobe: () => void) {
   const upd = () => { $('.k', s.el).textContent = String(K.hardLeg - S.skinPity); refreshWallet(s.el, 'pigmento'); }; upd();
   tap($('.pr', s.el), () => sheet(s.el, `<h2>Atelier rates</h2><p>Cost: ${GACHA.costSkin} Pigment per garment. In this edition Pigment is earned only by playing.</p><table><tr><td>Illuminated</td><td>${pc(K.leg)}</td></tr><tr><td>Epic</td><td>${pc(K.epi)}</td></tr><tr><td>Rare</td><td>${pc(K.rar)}</td></tr><tr><td>Common</td><td>${pc(1 - K.leg - K.epi - K.rar)}</td></tr></table><p>One Illuminated within ${K.hardLeg} garments for certain.</p><p>Type: garment 60%, aura 20%, ink 20%. Garments are cosmetic only and never change strength.</p>`));
   tap($('.wd', s.el), () => { s.close(); wardrobe(); });
-  const go = async (n: number) => { const c = GACHA.costSkin * n; if (!pay({ pigmento: c })) { sfx('no'); toast('Not enough Pigment. Try the Gazette, a descent or the stationer.', 'red'); return; } const r = Array.from({ length: n }, () => pullSkin(S, secure)); flush(); await showSkins(r); upd(); }; tap($('.p1', s.el), () => void go(1)); tap($('.p10', s.el), () => void go(10));
+  const go = async (n: number) => { const c = GACHA.costSkin * n; if (!pay({ pigmento: c })) { sfx('no'); toast('Not enough Pigment. Try the Gazette, a descent or the stationer.', 'red'); return; } const r = Array.from({ length: n }, () => pullSkin(S, secure)); flush(); // saved BEFORE the animation, as for people
+    if (import.meta.env.DEV) { const q = new URLSearchParams(location.search); if (q.has('rar')) Object.assign(r[0], { rarity: +q.get('rar')!, slot: q.get('slot') ?? 'costume' }); }
+    for (const id of S.team) void loadChara(id).catch(() => {}); await pressRoom(Stage.main, Math.max(...r.map(tierOf)) as 3 | 4 | 5, Stage.main.view!); await wearSkins(r); if (r.length > 1) await showSkins(r); upd(); }; tap($('.p1', s.el), () => void go(1)); tap($('.p10', s.el), () => void go(10));
 }
-function showSkins(r: Skin[]): Promise<void> { return new Promise(d => { const top = Math.max(...r.map(x => x.rarity)); sfx(top === 3 ? 'r5' : top === 2 ? 'r4' : 'r3'); buzz(top > 1 ? 'heavy' : 'medium'); const s = screen(`<div class="body"><div class="skg ${r.length === 1 ? 'one' : ''}">${[...r].sort((a, b) => b.rarity - a.rarity).map((k, i) => skinCard(k, i)).join('')}</div></div><div class="cen"><button class="btn red ok">Continue</button></div>`, 'dark dots', { title: 'Freshly sewn', back: () => { s.close(); d(); } }); s.el.querySelector('.back')?.remove(); tap($('.ok', s.el), () => { s.close(); d(); }); }); }
+/** Common and rare share the blue tell, epic is violet, illuminated is gold: same machine, same verdict as for people. */
+const tierOf = (k: Skin) => (k.rarity === 3 ? 5 : k.rarity === 2 ? 4 : 3) as 3 | 4 | 5;
+async function wearSkins(r: Skin[]) {
+  const T = save().team, top = [...r].sort((a, b) => b.rarity - a.rarity)[0], show = r.length === 1 ? r : r.filter(k => k.rarity > 1); if (!show.length) show.push(top); let i = 0, all = false;
+  for (const k of show) {
+    if (all && k.rarity < 3) continue; const id = T[i++ % T.length], full = skinName(k), ink = k.slot === 'costume' ? undefined : inkColor(k.seed), what = k.slot === 'costume' ? 'Garment' : k.slot === 'aura' ? 'Aura' : 'Ink'; let c = 0;
+    const w: Worn = { name: k.slot === 'costume' ? full.split(' ')[0] : k.slot === 'aura' ? auraKind(k.seed) : 'Ink', skin: k.slot === 'costume' ? k.id : undefined, col: k.rarity === 3 ? undefined : ink ?? RAR[k.rarity].col, tick: k.slot === 'costume' ? undefined : (R, _t, dt) => { if ((c += dt) < 0.09) return; c = 0; if (k.slot === 'aura') aura(R.fx, R.me.p, k.seed); else R.fx.add('splat', R.me.p.clone().add(V3((Math.random() - 0.5) * 1.8, Math.random() * 2, -0.4)), ink!, { s0: 0.1, s1: 0.7, d: 0.7, r: Math.random() * 6 }); } };
+    if (await stand(id, Math.max(4, tierOf(k)), `<div class="rvn"><div class="nm" style="font-size:${Math.min(1.1, 13 / full.length).toFixed(2)}rem">${ransom(full, { cls: 'pop', bare: 0 })}</div><div class="tt">${what}, worn by ${esc(CHAR[id].name)}</div><span class="tag" style="background:${RAR[k.rarity].col};color:#120d14">${RAR[k.rarity].name}</span> ${k.slot === 'costume' ? `<span class="tag">${look(k).edName}</span>` : ''}</div><div class="rvq el"><span>Anyone in the party can wear it. It is in the Wardrobe.</span></div><div class="rvr rvs">${swatch(k)}</div>`, w)) all = true;
+  }
+}
+function showSkins(r: Skin[]): Promise<void> { return new Promise(d => { const top = Math.max(...r.map(x => x.rarity)); sfx(top === 3 ? 'r5' : top === 2 ? 'r4' : 'r3'); buzz(top > 1 ? 'heavy' : 'medium'); const s = screen(`<div class="body"><div class="skg ${r.length === 1 ? 'one' : ''}">${[...r].sort((a, b) => b.rarity - a.rarity).map((k, i) => skinCard(k, i)).join('')}</div></div><div class="cen"><button class="btn red ok">Continue</button></div>`, 'dark dots', { title: 'Just sewn', back: () => { s.close(); d(); } }); s.el.querySelector('.back')?.remove(); tap($('.ok', s.el), () => { s.close(); d(); }); }); }

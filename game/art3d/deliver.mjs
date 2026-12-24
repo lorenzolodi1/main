@@ -1,0 +1,5 @@
+// node art3d/deliver.mjs FILE.glb OUT.bin [height] [triangles]   — needs the dev server on :5173
+import { createRequire } from 'node:module'; import { readFileSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), [file, out, h = '1.75', tris = '30000'] = process.argv.slice(2);
+const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); await p.route('**/__delivery.glb', r => r.fulfill({ body: readFileSync(file), contentType: 'model/gltf-binary' })); await p.goto('http://localhost:5173/art3d/pack.html'); await p.waitForFunction("window.take", null, { timeout: 12000 });
+try { const r = await p.evaluate(([h, t]) => window.take('x', '/__delivery.glb', { h: +h, tris: +t }), [h, tris]); writeFileSync(out, Buffer.from(r.b64, 'base64')); console.log(r.info, '\n', JSON.stringify(r.rep, null, 1)); } catch (e) { console.log(String(e.message).split('\n')[0]); process.exitCode = 1; } await b.close();
