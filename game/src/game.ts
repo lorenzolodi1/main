@@ -19,6 +19,7 @@ import { $, astrolabe, el, esc, icon, ransom, tap, toast, wait, wipe } from './u
 import { depth, screen, sheet } from './ui/nav';
 import { Portrait } from './ui/portrait';
 import { scene, talk } from './ui/dialog';
+import { intro } from './ui/intro';
 import { openGacha, openAtelier } from './ui/gacha';
 import { newsCount, openJournal, openMenu, openOptions, openRoster, openShop, openTeam } from './ui/menu';
 import { music, sfx, volumes } from './core/audio';
@@ -33,6 +34,7 @@ export async function boot(st: Stage) {
   on('quest', x => toast(`${icon('quest')} ${esc(x.text)}: done`, 'gold')); on('skin', () => { stale = true; }); on('team', () => { stale = true; });
   if (import.meta.env.DEV && q.has('dev')) { const s = save(); for (const c of Object.keys(CHAR)) s.chars[c] ??= { lvl: 5, dupes: 1 }; s.team = (q.get('team') ?? 'rigo,alda,bodo').split(','); s.step = q.get('step') ?? 'free'; s.cur = { piombini: 9999, pigmento: 9999, carta: 9999, bozze: 99 }; s.tuto = ['roam']; s.login = { day: today(), n: 3 }; }
   $('#boot').remove(); native('ready');
+  if (q.has('intro')) await intro(+q.get('intro')!);
   if (q.get('dlg')) await scene(q.get('dlg')!);
   if (q.get('bt')) { const r = await BattleView.run(stage, { team: q.get('team')!.split(',').map(id => ({ id, lvl: 5, dupes: 0 })), foes: q.get('bt')!.split(',').map(id => ({ id, lvl: 2 })) }, THEMES[+(q.get('t') ?? 0)], 3, { boss: q.get('bt') === 'minio' }); await results(r.win, { hero: 'rigo', rows: [['sort', 'Sorts', '+12']] }); return; }
   if (!q.has('nt')) await title();
@@ -44,7 +46,7 @@ async function title() {
 }
 // ------------------------------------------------ prologo: si combatte entro il primo minuto
 async function prologue() {
-  await scene('prologo'); const T = THEMES[0]; for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }] }, T, 5, { tuto: true, noFlee: true }); if (r.win) break; }
+  if (!save().seen.includes('intro')) { await intro(); save().seen.push('intro'); commit(); } await scene('prologo'); const T = THEMES[0]; for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }] }, T, 5, { tuto: true, noFlee: true }); if (r.win) break; }
   await scene('alda_arriva'); join('alda');
   for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }, { id: 'alda', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }, { id: 'asterisco', lvl: 1 }], gloss: [{ k: 'ult', v: 60 }] }, T, 9, { tuto: true, noFlee: true }); if (r.win) break; }
   save().step = 'meet_bodo'; commit();

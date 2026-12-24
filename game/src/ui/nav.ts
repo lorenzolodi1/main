@@ -7,7 +7,7 @@ export function screen(html: string, cls = '', o: { back?: boolean | (() => void
   const e = el(`<section class="scr ${cls}">${o.title ? `<div class="hd">${ransom(o.title, { cls: 'pop' })}</div>` : ''}${html}</section>`); let dead = false;
   const s: Scr = { el: e, onClose: o.onClose, close() { if (dead) return; dead = true; const i = stack.findIndex(x => x.s === s); if (i >= 0) stack.splice(i, 1); e.classList.add('bye'); setTimeout(() => e.remove(), 230); s.onClose?.(); } };
   const back = typeof o.back === 'function' ? o.back : () => s.close();
-  if (o.back) { const b = el(`<button class="back" aria-label="Indietro">${icon('x')}</button>`); tap(b, back, 'back'); e.append(b); }
+  if (o.back) { const b = el(`<button class="back" aria-label="Back">${icon('x')}</button>`); tap(b, back, 'back'); e.append(b); }
   stack.push({ s, back: o.back ? back : undefined }); $(o.host ?? '#screens').append(e); return s;
 }
 export function sheet(host: HTMLElement, html: string, cls = ''): { el: HTMLElement; close: () => void } {
