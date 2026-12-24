@@ -40,6 +40,11 @@ Se cambia la parte nativa, aumentare `runtimeVersion` in `app/app.json`: impedis
 
 ## Limiti noti
 
-- Provato in un browser che imita vari formati di telefono, non ancora su un dispositivo fisico.
+- Provato in un browser che imita vari formati di telefono. L'APK è compilato ma non è ancora stato avviato su un dispositivo fisico.
 - Il salvataggio vive sul telefono: disinstallando si perde, salvo il backup di Android o la copia da Opzioni.
 - La musica è sintetizzata dal codice: è una base da sostituire con brani veri.
+
+## Riferimenti
+
+- Progetto Expo: `@lorenzoridos-team/errata`, canale `preview`
+- Pagina della prima build: https://expo.dev/accounts/lorenzoridos-team/projects/errata/builds/cefdf302-ebcb-4a39-8d43-f8242b6d6d1c
