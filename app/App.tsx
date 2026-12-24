@@ -30,7 +30,7 @@ function Game() {
   const js = useCallback((s: string) => web.current?.injectJavaScript(`try{${s}}catch(e){};true;`), []);
   useEffect(() => { void (async () => {
     const [a] = await Asset.loadAsync(require('./assets/game.html')), raw = await new File(a!.localUri!).text();
-    const boot = { save: readSave(), insets: { top: first.current.top, bottom: first.current.bottom }, build: `0.1.0 ${Updates.updateId?.slice(0, 6) ?? 'apk'}` };
+    const boot = { save: readSave(), insets: { top: first.current.top, bottom: first.current.bottom }, build: `0.2.0 ${Updates.updateId?.slice(0, 6) ?? 'apk'}` };
     const inject = `<script>window.__ERRATA_BOOT__=${JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')}</script>`;
     setHtml(raw.replace('<head>', () => '<head>' + inject));
   })().catch(e => { console.error(e); void SplashScreen.hideAsync(); }); }, [key]);

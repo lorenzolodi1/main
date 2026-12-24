@@ -39,6 +39,7 @@ export async function boot(st: Stage) {
   if (q.get('dlg')) await scene(q.get('dlg')!);
   if (q.get('bt')) { const r = await BattleView.run(stage, { team: q.get('team')!.split(',').map(id => ({ id, lvl: 5, dupes: 0 })), foes: q.get('bt')!.split(',').map(id => ({ id, lvl: 2 })) }, THEMES[+(q.get('t') ?? 0)], 3, { boss: q.get('bt') === 'minio' }); await results(r.win, { hero: 'rigo', rows: [['sort', 'Sorts', '+12']] }); return; }
   if (!q.has('nt')) await title();
+  if (!save().seen.includes('intro') && !(import.meta.env.DEV && q.has('dev'))) { await intro(); save().seen.push('intro'); commit(); }
   if (save().step === 'start') await prologue(); await toHub('Galley Alley'); if (q.get('open')) menu(q.get('open')!);
 }
 async function title() {
@@ -47,7 +48,7 @@ async function title() {
 }
 // ------------------------------------------------ prologo: si combatte entro il primo minuto
 async function prologue() {
-  if (!save().seen.includes('intro')) { await intro(); save().seen.push('intro'); commit(); } await scene('prologo'); const T = THEMES[0]; for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }] }, T, 5, { tuto: true, noFlee: true }); if (r.win) break; }
+  await scene('prologo'); const T = THEMES[0]; for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }] }, T, 5, { tuto: true, noFlee: true }); if (r.win) break; }
   await scene('alda_arriva'); join('alda');
   for (;;) { const r = await BattleView.run(stage, { team: [{ id: 'rigo', lvl: 1, dupes: 0 }, { id: 'alda', lvl: 1, dupes: 0 }], foes: [{ id: 'virgola', lvl: 1 }, { id: 'asterisco', lvl: 1 }], gloss: [{ k: 'ult', v: 60 }] }, T, 9, { tuto: true, noFlee: true }); if (r.win) break; }
   save().step = 'meet_bodo'; commit();

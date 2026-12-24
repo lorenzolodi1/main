@@ -2,9 +2,9 @@
 
 ## Perché è fatto così
 
-Il gioco è un unico file web dentro un'app Android vera, installabile e pubblicabile sul Play Store.
+Il gioco è una pagina web con i suoi pacchetti dentro un'app Android vera, installabile e pubblicabile sul Play Store.
 
-- **A favore:** la stessa build gira su Android e su iPhone nel browser; le modifiche arrivano in pochi secondi senza reinstallare; pesa pochissimo.
+- **A favore:** la stessa build gira su Android e su iPhone nel browser; le modifiche arrivano senza reinstallare; pesa circa 16 MB.
 - **Contro:** su telefoni molto economici un motore nativo (Godot, Unity) avrebbe più margine. Se servisse, regole di battaglia, dati, storia e disegni sono separati dalla grafica e si possono portare.
 
 ## Mappa del codice (`game/src`)
@@ -15,10 +15,37 @@ Il gioco è un unico file web dentro un'app Android vera, installabile e pubblic
 | `battle/sim.ts` | Regole del combattimento, senza grafica e con test |
 | `battle/view.ts` | Regia, telecamere, interfaccia di battaglia |
 | `world/` | Vicolo, stanze, movimento e percorso automatico |
-| `art/` | Disegno vettoriale di personaggi, nemici, costumi |
+| `chara/` | Personaggi 3D: posture, animazioni, inchiostro, luci |
+| `battle/ult.ts`, `battle/film.ts` | I 15 film delle mosse finali e il proiettore che li esegue |
+| `ui/pressroom.ts` | La Rotativa in 3D: leva, corsa, strappo della pagina |
+| `ui/intro.ts` | I nove quadri animati dell'apertura |
+| `ui/evidence.ts` | Gli indizi nascosti |
+| `art/` | Costumi e motivi generati |
 | `gfx/` | Ombreggiatura a retino, contorni, effetti |
-| `core/` | Salvataggio, calendario, gacha, missioni, audio sintetizzato |
+| `core/` | Salvataggio, calendario, gacha, missioni, audio, pacchetti |
 | `ui/` | Tutte le schermate |
+
+## Come si rigenerano i pacchetti (`game/packs`)
+
+| Pacchetto | Sorgente | Comando |
+|---|---|---|
+| `chara/*.bin` | `game/art3d/` | la pagina `art3d/pack.html` con il server di sviluppo acceso |
+| `music/*.ogg` | `game/tools/audio/score.py` (le partiture sono codice) | `python3 score.py CARTELLA` poi `pack.py` |
+| `sfx.bin` | `game/tools/audio/sfx.py` | `python3 sfx.py CARTELLA/s` poi `pack.py` |
+| `voice.bin` | `game/tools/audio/voices.py`, battute in `src/data/dossier.ts` | `python3 voices.py MODELLO CARTELLA/v` poi `pack.py` |
+
+`npm run build` copia i pacchetti accanto alla pagina (`dist/packs`) e nell'app (`app/assets/packs`). Nell'app la pagina li chiede al guscio, che li consegna a fette.
+
+## Licenze di ciò che non è scritto qui
+
+| Cosa | Licenza |
+|---|---|
+| Corpo di base dei personaggi, © pixiv Inc. | VRM Public License 1.0 |
+| Campioni d'orchestra MuseScore_General | MIT |
+| Voci sintetiche Supertonic 3 | codice MIT, modello OpenRAIL-M |
+| Caratteri tipografici | OFL e Apache |
+
+Prima di pubblicare sullo store conviene rileggerle con un occhio legale, soprattutto OpenRAIL-M.
 
 ## Aggiornare
 
@@ -40,9 +67,9 @@ Se cambia la parte nativa, aumentare `runtimeVersion` in `app/app.json`: impedis
 
 ## Limiti noti
 
-- Provato in un browser che imita vari formati di telefono. L'APK è compilato ma non è ancora stato avviato su un dispositivo fisico.
+- Provato in un browser che imita vari formati di telefono. Fluidità, volume e resa delle voci vanno giudicati sul telefono vero.
 - Il salvataggio vive sul telefono: disinstallando si perde, salvo il backup di Android o la copia da Opzioni.
-- La musica è sintetizzata dal codice: è una base da sostituire con brani veri.
+- Musica composta in codice e suonata da campioni d'orchestra; voci giapponesi sintetiche. Attori e musicisti veri alzerebbero ancora il livello.
 
 ## Riferimenti
 

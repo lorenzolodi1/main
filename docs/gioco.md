@@ -52,4 +52,16 @@ L'idea che tiene insieme Persona 5 e Metaphor: **il mondo è stampato**. Da qui 
 | Contorno osso attorno ai personaggi | Li stacca da qualunque sfondo, come adesivi |
 | Modalità calma nelle opzioni | Riduce lampi e scosse |
 
-Le figure sono vettori composti dal codice: circa 20 parti mobili per personaggio, animate con uno scheletro 2D dentro una scena 3D molto semplice.
+I personaggi sono figure 3D disegnate a inchiostro: ombre piatte, retino, contorno variabile. Animazioni a pose chiave, con scatto e frenata.
+
+**Il contrasto voluto:** la grafica è quella di una rivista gridata, il mondo è dark fantasy. Niente battute, niente comicità. Il lettering grida, le persone parlano piano.
+
+## Regole dei livelli
+
+- Ogni pianta è disegnata a mano (sei più quella del boss), poi specchiata e vestita con temi diversi.
+- L'uscita non è mai vicina all'ingresso e i nemici stanno sul percorso, non in fondo.
+- Regola fissa: **ciò che sta in piedi blocca, ciò che è a terra è solo decorazione.**
+
+## La Rotativa
+
+La leva si trascina in giù in qualunque punto dello schermo e conserva la corsa già fatta. La macchina parte e il colore della carta tradisce la rarità: blu, viola, oro. Con un 5★ parte viola, si inceppa, resta al buio per due battiti e riparte dorata. Poi la pagina con il nome cancellato si strappa da dentro.

@@ -18,7 +18,8 @@ export class Roam implements View {
   async spawnPlayer(id: string, x: number, z: number) { this.player = await Actor.make(id, { base: 'calm' }); this.player.group.scale.multiplyScalar(BIG); this.player.h *= BIG; this.player.weapon(false); this.player.p.set(x, 0, z); this.player.facing(Math.PI, true); this.scene.add(this.player.group); this.actors.push(this.player); this.look.set(x * this.camX, 0.9, z); (this as any).pid = id; }
   async addActor(id: string, x: number, z: number, h?: number, base = 'calm') { const a = await Actor.make(id, { base, h }); if (!h) { a.group.scale.multiplyScalar(BIG); a.h *= BIG; } a.weapon(base === 'mob' && id === 'minio'); a.fps = 30; a.p.set(x, 0, z); this.scene.add(a.group); this.actors.push(a); return a; }
   free(x: number, z: number, r = 0.32): boolean {
-    if (!this.walk.some(w => x > w.x0 + r && x < w.x1 - r && z > w.z0 + r && z < w.z1 - r) && !(this.walk.some(w => x + r > w.x0 && x + r < w.x1 && z > w.z0 && z < w.z1) && this.walk.some(w => x - r > w.x0 && x - r < w.x1 && z > w.z0 && z < w.z1) && this.walk.some(w => z + r > w.z0 && z + r < w.z1 && x > w.x0 && x < w.x1) && this.walk.some(w => z - r > w.z0 && z - r < w.z1 && x > w.x0 && x < w.x1))) return false;
+    const on = (a: number, b: number) => { for (const w of this.walk) if (a >= w.x0 && a <= w.x1 && b >= w.z0 && b <= w.z1) return true; return false; }, q = r * 0.707; // the whole footprint on the ground, across seams too
+    if (!on(x - r, z) || !on(x + r, z) || !on(x, z - r) || !on(x, z + r) || !on(x - q, z - q) || !on(x + q, z - q) || !on(x - q, z + q) || !on(x + q, z + q)) return false;
     for (const s of this.solid) if ((x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r) ** 2) return false;
     for (const b of this.blocks) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return false;
     return true;

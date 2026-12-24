@@ -36,9 +36,22 @@ Hai scritto «10 anime» ma ne hai nominati cinque più «altri due»: ho usato 
 
 Nessun nome, luogo, disegno o battuta viene da quelle opere: si mescolano archetipi e domande morali. Le fonti di ciascun personaggio sono in [personaggi.md](personaggi.md).
 
-## La trama
+## Quello che il giocatore vede
 
-- **Prologo e Capitolo I, giocabili.** Rigo incontra Alda durante l'Ora Bianca. Bodo e Caslon li accolgono nel Vicolo delle Bozze. Prima spedizione, poi Minio.
-- **15 Supplementi**, uno per personaggio, che escono nei primi 30 giorni di calendario.
-- **Capitolo II, solo anteprima** (giorno 14). Il Secondo Proto non cancella i nomi: li scambia. Qualcuno nel Vicolo risponderà a un nome che non è il suo.
-- **Dopo.** Un Proto per capitolo, ognuno con un modo diverso di «correggere». La storia resta aperta: ogni Proto sconfitto restituisce alla città persone che non ricordano di essere mancate.
+- **Apertura.** Nove quadri animati, prima di qualunque dialogo: il minuto che nessun orologio segna, gli uomini in guanti bianchi, il neonato di quattro minuti.
+- **Prologo e Capitolo I, giocabili.** Rigo incontra Alda durante l'Ora Bianca. Bodo e Caslon li accolgono nel vicolo. Prima discesa, poi Minio, il Primo Lettore.
+- **15 Supplementi**, uno per personaggio, nei primi 30 giorni di calendario.
+- **Capitolo II, solo anteprima.** Il Secondo Lettore non cancella i nomi: li scambia.
+
+## Quello che il giocatore può scoprire (spoiler)
+
+La storia principale funziona senza nulla di tutto questo.
+
+**La verità.** Al numero 7 di Mill Lane, alle 3:07, un incendio ha ucciso quindici persone. L'ha causato una sigaretta. L'uomo che si è addormentato fumandola faceva il correttore di bozze: è sopravvissuto, è rientrato, ha aperto la porta sbagliata. Il più piccolo dei quindici era suo figlio. Oggi è il Paziente 7 e ogni notte riscrive la città perché quella notte non accada. Colophon è la settima stesura. I quindici personaggi sono i quindici morti, e tornano perché lui non riesce a scriverli via.
+
+| Dove si nasconde | Cosa dice |
+|---|---|
+| 16 oggetti a terra, 4 nel vicolo e 12 nelle discese | Orologio, scarpina, bottiglie, cartella clinica, giornale di un'altra città |
+| Testimonianze ai livelli 4 e 8 di ogni personaggio | Ciò che ricordano senza capirlo |
+| Motivi ricorrenti | Fumo, il sette, una scarpa sinistra, orologi fermi, ustioni, nessuno sopporta un fiammifero |
+| Trovati tutti e 16 | L'ultima pagina |
