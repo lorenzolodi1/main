@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { PACKS } from './packs';
 
 void SplashScreen.preventAutoHideAsync();
 const INK = '#120d14';
@@ -39,9 +40,16 @@ function Game() {
     const b = BackHandler.addEventListener('hardwareBackPress', () => { js(`if(!window.__errataBack())window.ReactNativeWebView.postMessage('{"type":"exit"}')`); return true; });
     return () => { a.remove(); b.remove(); };
   }, [js]);
+  /** The page asks for a file; it travels as base64 in slices so that no single message is heavy. */
+  const send = async (name: string) => {
+    const say = (i: number, n: number, s: string) => web.current?.injectJavaScript(`window.__errataPack(${JSON.stringify(name)},${i},${n},"${s}");true;`);
+    try { const [a] = await Asset.loadAsync(PACKS[name]!), s = await new File(a!.localUri!).base64(), L = 393216, n = Math.ceil(s.length / L); for (let i = 0; i < n; i++) say(i, n, s.slice(i * L, (i + 1) * L)); }
+    catch (e) { console.warn('pack', name, e); say(0, 0, ''); }
+  };
   const onMessage = (e: WebViewMessageEvent) => {
     let m: { type: string; data?: unknown }; try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
     if (m.type === 'save' && typeof m.data === 'string') writeSave(m.data);
+    else if (m.type === 'pack' && typeof m.data === 'string') void send(m.data);
     else if (m.type === 'ready') void SplashScreen.hideAsync();
     else if (m.type === 'haptic') void (m.data === 'success' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(m.data === 'heavy' ? Haptics.ImpactFeedbackStyle.Heavy : m.data === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)).catch(() => {});
     else if (m.type === 'exit') { if (Date.now() - quit.current < 2200) BackHandler.exitApp(); else { quit.current = Date.now(); ToastAndroid.show('Press back again to leave', ToastAndroid.SHORT); } }

@@ -218,6 +218,16 @@ export const EVIDENCE: Evidence[] = [
   { id: 'e_letter', at: 'run', title: 'Returned letter', text: 'To: Rigo. "I tried to write you a city where you grow up. You keep finding out." No signature. It has been posted six times.' },
 ];
 
+/** Shown once, when all sixteen have been found. */
+export const LAST_PAGE: readonly string[] = [
+  'Seven, Mill Lane. Seven floors. Fifteen people asleep.',
+  'At three in the morning a man who corrected other people\'s mistakes for a living came home with a bottle, sat down beside his son\'s cradle, and lit the last one.',
+  'At seven minutes past three he woke up in the street. His hands were burned because he had gone back in. He had gone back in for the wrong door.',
+  'Ward C gives him paper every night. He has written them a city with no fire in it, six times. Six times somebody inside it smelled smoke.',
+  'This is the seventh draft. In this one the baby grew up.',
+  'He is not trying to hurt you. He is trying to finish the sentence before you do.',
+];
+
 /** Main path: each step has one goal. */
 export interface Step { id: string; goal: string; at?: string; chapter: string }
 export const STEPS: Step[] = [

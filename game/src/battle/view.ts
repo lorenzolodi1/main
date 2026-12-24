@@ -15,7 +15,8 @@ import { ELEMENTS, moveDesc, type Element } from '../data/characters';
 import { $, $$, astrolabe, el, elIcon, esc, icon, ransom, tap, wait } from '../ui/dom';
 import { screen, sheet } from '../ui/nav';
 import { face, Portrait } from '../ui/portrait';
-import { buzz, music, sfx } from '../core/audio';
+import { buzz, music, sfx, voice, type Cue } from '../core/audio';
+import { DOSSIER } from '../data/dossier';
 import { commit, save } from '../core/save';
 import { secure } from '../core/rng';
 
@@ -120,7 +121,7 @@ export class BattleView implements View {
   async start(): Promise<Result> {
     this.stage.set(this, true); this.light(); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
     for (const x of this.v.values()) { const d = x.u.side ? 1 : -1; x.a.p.x += d * 5; x.a.anim.play(x.u.side ? 'mobAtk' : 'dash'); void this.glide(x, x.home, 260); }
-    this.big(this.set.ambush ? 'Ambush' : this.set.ambushed ? 'Ambushed' : this.o.boss ? 'First Reader' : 'Braced'); sfx('enter'); await this.ms(850);
+    this.big(this.set.ambush ? 'Ambush' : this.set.ambushed ? 'Ambushed' : this.o.boss ? 'First Reader' : 'They rise'); sfx('enter'); await this.ms(850);
     const S = this.sim; let guard = 0;
     while (!S.over && !this.quit && guard++ < 900) {
       await this.doUlts(); if (S.over) break; const prev = S.next(); this.sync(); this.order(); await this.play(prev);
@@ -144,7 +145,7 @@ export class BattleView implements View {
   private hintOn(v: boolean) { $('.hint', this.ui).style.opacity = v ? '1' : '0'; }
   private tutorial(u: Unit) { const n = this.sim.stats.turns; const s = u.energy >= u.maxEnergy ? 'The portrait is burning. Tap it, then sign across the screen.' : n < 3 ? 'Tap the lit key to strike. The other spends a Signature Point and cuts deeper.' : 'The marks above an enemy are its weaknesses. Empty the white bar to break it.'; this.lesson(s); }
   private lesson(t: string) { $('.les', this.ui)?.remove(); if (t) this.ui.append(el(`<div class="les" style="position:absolute;left:2rem;right:.4rem;top:calc(var(--st) + 1.7rem);pointer-events:none"><div class="row" style="font-size:.42rem">${t}</div></div>`)); }
-  private async doUlts() { while (this.ultQ.length && !this.sim.over) { const id = this.ultQ.shift()!, u = this.sim.get(id); if (u.dead || u.energy < u.maxEnergy) continue; if (this.sim.get(this.target).dead) this.target = this.sim.foes()[0]?.uid; const m = u.ch!.ult, top = $('#top'), film = save().set.calm ? undefined : FILMS[u.id], reel = film && prepare(u.id, film, top); await this.sign(u); if (reel) { this.ui.style.visibility = 'hidden'; await roll(this.stage, await reel, this, top); this.light(); this.ui.style.visibility = ''; } const evs = this.sim.ult(id, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.sync(); this.order(); } }
+  private async doUlts() { while (this.ultQ.length && !this.sim.over) { const id = this.ultQ.shift()!, u = this.sim.get(id); if (u.dead || u.energy < u.maxEnergy) continue; if (this.sim.get(this.target).dead) this.target = this.sim.foes()[0]?.uid; const m = u.ch!.ult, top = $('#top'), film = save().set.calm ? undefined : FILMS[u.id], reel = film && prepare(u.id, film, top); await this.sign(u); if (reel) { this.ui.style.visibility = 'hidden'; const R = await reel; setTimeout(() => this.say(u.id, 'ult'), 300); await roll(this.stage, R, this, top); this.light(); this.ui.style.visibility = ''; } const evs = this.sim.ult(id, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.sync(); this.order(); } }
   /** La "Firma": cut-in a tutto schermo, il giocatore firma con uno swipe. */
   private async sign(u: Unit) {
     const c = u.ch!, E = ELEMENTS[u.el], skipIt = save().set.auto || save().set.calm; sfx('ult'); buzz('heavy'); this.stage.paused = true;
@@ -156,6 +157,8 @@ export class BattleView implements View {
   // ------------------------------------------------ riproduzione eventi
   private glide(x: Vu, to: THREE.Vector3, ms: number) { const a = x.a.p.clone(); return new Promise<void>(r => { let t = 0; const f = () => { if (!this.stage.paused) t += 16.7 * this.stage.timeScale; const k = Math.min(1, t / ms), e = 1 - Math.pow(1 - k, 3); x.a.p.lerpVectors(a, to, e); x.a.p.y = Math.sin(k * Math.PI) * 0.35; k < 1 ? requestAnimationFrame(f) : (x.a.p.y = to.y, r()); }; f(); }); }
   private big(w: string) { this.ui.append(el(`<div class="bigw" style="font-size:${Math.min(1.9, 11.5 / w.length).toFixed(2)}rem">${ransom(w, { bare: 0 })}</div>`)); const e = this.ui.lastElementChild!; setTimeout(() => e.remove(), 960); }
+  /** Spoken in Japanese, written in English. Plain blows and wounds go without a caption. */
+  private say(id: string, cue: Cue) { voice(id, cue); const l = DOSSIER[id]?.voice[cue]; if (!l || cue === 'basic' || cue === 'hurt') return; const e = el(`<div class="subt ${cue}"><span>${esc(l[1])}</span></div>`), top = $('#top'); for (const o of $$('.subt')) top.removeChild(o); top.append(e); setTimeout(() => { if (e.isConnected) top.removeChild(e); }, cue === 'ult' ? 3000 : 2100); }
   private call(name: string, foe: boolean) { $$('.call', this.ui).forEach(e => e.remove()); const e = el(`<div class="call ${foe ? 'f' : ''}"><div>${esc(name)}</div></div>`); this.ui.append(e); setTimeout(() => e.remove(), 1060); }
   private num(x: Vu, t: string, cls = '', col = '') { const p = this.stage.project(x.a.bone('C_Head', this.tv).add(new V(rnd(0.7), 0.1 - Math.random() * 0.5, 0.4))), e = el(`<div class="dmg ${cls}" style="--x:${p.x.toFixed(0)}px;--y:${p.y.toFixed(0)}px;${col ? `color:${col}` : ''}">${t}</div>`); this.ui.append(e); setTimeout(() => e.remove(), 840); }
   private async play(evs: Ev[]) {
@@ -164,6 +167,7 @@ export class BattleView implements View {
   }
   private async action(e: Extract<Ev, { t: 'act' }>, rest: Ev[]) {
     const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, C = clipOf(u.id, clip), D = C.dur * 1000, calm = save().set.calm;
+    if (!u.side && !(e.kind === 'ult' && !calm)) this.say(u.id, e.kind as Cue);
     if (e.kind === 'ult') { /* the film already said it */ } else if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
     const big = e.kind === 'ult', self = !off; if (off && !u.side) this.solo = new Set([e.u]);
     if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.95 : 1));
@@ -181,7 +185,7 @@ export class BattleView implements View {
   private hit(x: Extract<Ev, { t: 'hit' }>, a: Vu, big: boolean, clip: string) {
     const d = this.v.get(x.u)!, col = d.u.side ? a.col : '#e5342b', at = d.a.bone('C_Chest', new V()).add(new V(rnd(0.3), rnd(0.3), 0.3)); d.a.flash('#ffffff', 1); if (!d.u.dead && d.a.anim.clip !== 'ko') d.a.anim.play(d.u.side ? 'mobHit' : 'hit');
     this.fx.impact(at, col, (x.crit ? 1.35 : 1) * (big ? 1.3 : 0.95)); if (clip === 'slash' || clip === 'thrust') this.fx.slash(at, col, clip === 'thrust' ? 0.4 + rnd(0.5) : rnd(2.4), 2.4 + (big ? 1 : 0)); if (clip === 'smash') this.fx.add('ring', d.a.p.clone().setY(0.08), '#120d14', { s0: 0.6, s1: 4, d: 0.36, flat: true }); this.fx.spray(ELFX[x.el], at, col, 5, 4, { s0: 0.24 });
-    this.shake = Math.max(this.shake, big ? 1 : x.crit ? 0.8 : 0.45); sfx(x.crit ? 'crit' : 'hit'); if (x.last) buzz(x.crit || big ? 'heavy' : 'medium'); this.num(d, x.dmg + (x.crit ? '!' : ''), x.crit ? 'cr' : x.weak || !d.u.side ? '' : 'sm', d.u.side ? (x.crit ? '#ffe14a' : x.weak ? '#fff' : '#cfc3cf') : '#ff8a7a'); this.syncOne(d, x.tough);
+    if (!d.u.side && x.last && (x.crit || d.u.hp < d.u.maxHp * 0.35 || Math.random() < 0.45)) voice(d.u.id, 'hurt'); this.shake = Math.max(this.shake, big ? 1 : x.crit ? 0.8 : 0.45); sfx(x.crit ? 'crit' : 'hit'); if (x.last) buzz(x.crit || big ? 'heavy' : 'medium'); this.num(d, x.dmg + (x.crit ? '!' : ''), x.crit ? 'cr' : x.weak || !d.u.side ? '' : 'sm', d.u.side ? (x.crit ? '#ffe14a' : x.weak ? '#fff' : '#cfc3cf') : '#ff8a7a'); this.syncOne(d, x.tough);
   }
   private syncOne(d: Vu, tough: number) { void tough; void d; this.sync(); }
   private async one(e: Ev, inAct = false) {

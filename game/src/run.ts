@@ -7,6 +7,7 @@ import { Room, THEMES, type Foe, type RoomKind } from './world/room';
 import { RoamUI } from './world/roamui';
 import { BattleView, results } from './battle/view';
 import { GLOSSES, type Gloss } from './data/story';
+import { leave } from './ui/evidence';
 import { REWARD, CUR, type Cur } from './data/economy';
 import { commit, save } from './core/save';
 import { eventOn } from './core/clock';
@@ -47,6 +48,7 @@ export class Run {
       if (kind === 'fight' || kind === 'elite') { const G = this.groups(kind, R); for (const [j, g] of G.entries()) { const F = room.plan.foes, [x, z] = F[G.length === 1 ? F.length - 1 : j === 0 ? 0 : F.length - 1]; await room.addFoe(g, x, z, g.some(k => k === 'capolettera' || k === 'legame')); } const [x, z] = room.plan.chest; this.chest(room, x, z); }
       else if (kind === 'boss') await room.addFoe(['minio'], 0, -6.4, true);
       else { const w = room.walk[1], x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2 - 1.2; if (kind === 'event') { const e = pick(R, EVENTS), a = await room.addActor(e.fig, x, z); const sp = { id: 'ev', label: 'Listen', icon: 'talk', x, z, r: 1.3, h: a.h, actor: a, hot: true, act: () => void this.event(e, sp) }; room.spots.push(sp); room.solid.push({ x, z, r: 0.4 }); } else this.prop(room, kind, x, z); }
+      if (kind !== 'boss' && this.mode !== 'run1' && R() < 0.6) leave(room, room.plan.ev[0], room.plan.ev[1], R());
       if (kind !== 'fight' && kind !== 'elite' && kind !== 'boss') this.open(); else this.shut(room);
       room.onTouch = (f, a) => void this.fight(f, a); this.stage.set(room); this.hud();
     }, this.i === 0 ? (this.mode === 'boss' ? 'The Struck District' : 'Into the Margin') : KIND[kind].name);

@@ -70,8 +70,8 @@ export const clipOf = (id: string, name: string): ClipDef => CLIPS[id + '.' + na
 interface Built { base: PA; keys: { t: number; a: PA; e: (t: number) => number }[] }
 const built = new Map<string, Built>();
 function build(id: string, name: string): Built {
-  const k = id + '/' + name; let b = built.get(k); if (b) return b; const c = clipOf(id, name), s = stance(id), g = pack(c.from === 'stand' ? s.stand : s.guard); if (c.from !== 'stand' && s.two && s.guard.tw === undefined) g[AT.tw] = 1;
-  const bend = (p: Pose): PA => { const a = pack(p, g); if (p.tw === undefined && p.r && s.two) a[AT.tw] = 1; return a; }; b = { base: g, keys: (c.keys ?? []).map(([t, p, e]) => ({ t, a: p ? bend(p) : g, e: E[e ?? 'io'] })) }; built.set(k, b); return b;
+  const k = id + '/' + name; let b = built.get(k); if (b) return b; const c = clipOf(id, name), s = stance(id), rest = c.from === 'stand' ? s.stand : s.guard, g = pack(rest), hold: Pose = s.left && name !== 'ko' && name !== 'film' ? { l: rest.l, le: rest.le, lw: rest.lw, lu: rest.lu, lh: rest.lh } : {}; if (c.from !== 'stand' && s.two && s.guard.tw === undefined) g[AT.tw] = 1;
+  const bend = (p: Pose): PA => { const a = pack({ ...p, ...hold }, g); if (p.tw === undefined && p.r && s.two) a[AT.tw] = 1; return a; }; b = { base: g, keys: (c.keys ?? []).map(([t, p, e]) => ({ t, a: p ? bend(p) : g, e: E[e ?? 'io'] })) }; built.set(k, b); return b;
 }
 /** Clip player with cross-fade; the only state a body needs. */
 export class Player {

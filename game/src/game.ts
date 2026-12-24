@@ -6,7 +6,8 @@ import { Hub } from './world/hub';
 import { RoamUI } from './world/roamui';
 import type { Spot } from './world/roam';
 import { Run, type Mode } from './run';
-import { NPCS, STEPS } from './data/story';
+import { EVIDENCE, NPCS, STEPS } from './data/story';
+import { HOME_AT, spotOf } from './ui/evidence';
 import { CHAR } from './data/characters';
 import { DAILY } from './data/economy';
 import { commit, native, save } from './core/save';
@@ -64,7 +65,7 @@ async function toHub(word = '') {
 const npcName = (id: string) => CHAR[id]?.name ?? NPCS.find(n => n.id === id)!.name.split(',')[0];
 function spots(ids: string[]) {
   const h = hub!, S: Spot[] = []; for (const id of ids) { const a = h.npc.get(id)!; S.push({ id, label: npcName(id), icon: undefined, x: a.p.x, z: a.p.z + (id === 'nerina' ? 0 : 0), r: 1.35, h: a.h, actor: a, act: () => void meet(id) }); }
-  S.push({ id: 'rotativa', label: 'The Press', icon: 'press', x: 0, z: -7.2, r: 1.5, h: 3, far: 9, act: () => gacha() }, { id: 'portale', label: 'The Margin', icon: 'gate', x: 4.0, z: -3.5, r: 1.3, h: 3.2, far: 8, act: () => void portal() }); h.spots = S;
+  S.push({ id: 'rotativa', label: 'The Press', icon: 'press', x: 0, z: -7.2, r: 1.5, h: 3, far: 9, act: () => gacha() }, { id: 'portale', label: 'The Margin', icon: 'gate', x: 4.0, z: -3.5, r: 1.3, h: 3.2, far: 8, act: () => void portal() }); if (done('meet_caslon')) for (const e of EVIDENCE) if (HOME_AT[e.id]) { const [x, z, t] = HOME_AT[e.id]; S.push(spotOf(h, e, x, z, t, () => {}, 1.7)); } h.spots = S;
 }
 function refresh() {
   if (!hub) return; const st = STEPS[step()]; for (const s of hub.spots) { s.hot = s.id === st.at; s.icon = s.id === st.at ? 'quest' : { rotativa: 'press', portale: 'gate', nerina: 'bag', tullio: 'dress', livia: 'quest' }[s.id]; }
