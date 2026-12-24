@@ -18,7 +18,7 @@ export class Stage {
     this.r.setPixelRatio(this.dpr); this.r.setSize(this.w, this.h, false); U.dot.value = 3.1 * this.dpr; if (this.view) this.fit(this.view.cam);
   }
   fit(c: THREE.PerspectiveCamera) { c.aspect = this.w / this.h; c.updateProjectionMatrix(); }
-  set(v: View) { this.view?.dispose?.(); this.view = v; this.fit(v.cam); this.r.compile(v.scene, v.cam); }
+  set(v: View, keep = false) { if (!keep && this.view !== v) this.view?.dispose?.(); this.view = v; this.fit(v.cam); this.r.compile(v.scene, v.cam); }
   private tune(ms: number) {
     if (ms > 200) return; this.avg += (ms - this.avg) * 0.05; this.fps = 1000 / this.avg; if (save().set.quality !== 'auto') return;
     if (this.avg > 21) { if (++this.hot > 50 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.hot = 0; this.avg = 16; this.size(); } this.idle = 0; } else { this.hot = 0; if (this.avg < 17.4 && ++this.idle > 1200 && this.dpr < Math.min(2, devicePixelRatio)) { this.dpr = Math.min(this.dpr + 0.25, 2); this.idle = 0; this.size(); } }

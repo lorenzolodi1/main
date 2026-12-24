@@ -1,0 +1,209 @@
+// Vista della battaglia: arena 3D + interfaccia modellata su Honkai: Star Rail, rifatta in verticale.
+import * as THREE from 'three';
+import type { Stage, View } from '../gfx/stage';
+import { Actor } from '../gfx/actor';
+import { Fx, type FxKind } from '../gfx/fx';
+import { U } from '../gfx/toon';
+import { arena, type Theme } from '../world/room';
+import { aura } from '../world/roam';
+import { rigAtlas, skinOf } from '../art/rigs';
+import { inkColor } from '../art/cosmetics';
+import { CLIPS } from '../art/anim';
+import { Battle, type Ev, type Setup, type Unit } from './sim';
+import { ELEMENTS, moveDesc, type Element } from '../data/characters';
+import { $, $$, astrolabe, el, elIcon, esc, icon, ransom, tap, wait } from '../ui/dom';
+import { screen, sheet } from '../ui/nav';
+import { face, Portrait } from '../ui/portrait';
+import { buzz, music, sfx } from '../core/audio';
+import { commit, save } from '../core/save';
+import { secure } from '../core/rng';
+
+const V = THREE.Vector3, rnd = (a = 1) => (Math.random() - 0.5) * a;
+const ALLY: [number, number][][] = [[], [[-0.9, 2.0]], [[-1.4, 1.7], [0.35, 2.7]], [[-1.8, 1.5], [-0.45, 2.7], [1.0, 3.5]]];
+const FOE: [number, number][][] = [[], [[0.75, -2.3]], [[-0.4, -2.7], [1.6, -1.7]], [[-0.95, -3.2], [0.55, -2.2], [1.95, -1.3]], [[-1.4, -3.8], [-0.2, -2.9], [0.95, -2.0], [2.1, -1.2]]];
+const FH: Record<string, number> = { capolettera: 2.75, legame: 2.8, minio: 4.5, parentesi: 1.95, barrato: 2, virgola: 1.7, asterisco: 1.9 };
+const ELFX: Record<Element, FxKind> = { cinabro: 'drop', cobalto: 'shard', zolfo: 'line', verderame: 'page', porpora: 'glyph', biacca: 'cross', nerofumo: 'splat' };
+interface Vu { u: Unit; a: Actor; home: THREE.Vector3; h: number; bar?: HTMLElement; col: string; aura?: number }
+export interface Result { win: boolean; hp: number[]; stats: Battle['stats']; quit?: boolean }
+
+export class BattleView implements View {
+  scene: THREE.Scene; cam = new THREE.PerspectiveCamera(42, 0.5, 0.3, 90); fx = new Fx(); sim: Battle; v = new Map<string, Vu>(); ui: HTMLElement;
+  private cp = new V(0, 7, 16); private ct = new V(0, 1, 0); private tp = new V(); private tt = new V(); private rate = 5; shake = 0; private target = ''; private ally = ''; private pick: 'basic' | 'skill' = 'basic'; private act?: (r: { kind: 'basic' | 'skill' }) => void; private ultQ: string[] = []; private paused = false; private focus?: Set<string>; private quit = false; private drift = 0; private bossId?: string; private hudT = 0;
+  constructor(private stage: Stage, private set: Setup, private theme: Theme, seed: number, private o: { tuto?: boolean; boss?: boolean; noFlee?: boolean } = {}) {
+    this.sim = new Battle(set, secure); this.scene = arena(theme, seed, o.boss); this.scene.add(this.fx.mesh); this.ui = el('<div class="bt"></div>');
+  }
+  static async run(stage: Stage, set: Setup, theme: Theme, seed: number, o: { tuto?: boolean; boss?: boolean; noFlee?: boolean } = {}): Promise<Result> {
+    const b = new BattleView(stage, set, theme, seed, o); await b.load(); return b.start();
+  }
+  async load() {
+    const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1);
+    const mk = async (u: Unit, i: number, pos: [number, number][]) => { const h = u.side ? FH[u.id] ?? 2 : 2.05, a = new Actor(await rigAtlas(u.id, u.side ? 0.55 : 0.6), h, u.side ? 'mob' : 'idle'), p = pos[i] ?? pos[pos.length - 1]; a.headScale = u.side ? 1 : 1.1; if (!u.side) a.anim.exprLock = 'angry'; const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura')?.seed }); };
+    await Promise.all([...T.map((u, i) => mk(u, i, ALLY[T.length])), ...F.map((u, i) => mk(u, i, FOE[Math.min(4, F.length)]))]);
+    this.target = F[0].uid; this.ally = T[0].uid; this.bossId = F.find(f => f.en?.boss)?.uid; this.wide(); this.cp.copy(this.tp).add(new V(3, 6, 5)); this.ct.copy(this.tt);
+  }
+  // ------------------------------------------------ camera
+  private get tall() { return Math.max(0, 0.56 - this.cam.aspect) * 9; }
+  private cset(p: [number, number, number], t: [number, number, number], rate = 5) { this.tp.set(...p); this.tt.set(...t); const d = this.tp.clone().sub(this.tt).multiplyScalar(this.tall * 0.08); this.tp.add(d); this.rate = rate; }
+  wide(rate = 4) { this.bossId ? this.cset([-1.7, 6.8, 15.4], [0.2, 0.45, -0.3], rate) : this.cset([-1.7, 7.6, 14.0], [0.1, -0.35, 0.15], rate); }
+  private onAlly(w: Vu) { const b = !!this.bossId; this.cset([w.home.x * 0.4 - 1.6, b ? 6.2 : 6.8, 13.2 + (b ? 1.2 : 0)], [w.home.x * 0.18 + 0.2, b ? 0.6 : -0.15, 0.05], 5); }
+  private between(a: Vu, b: Vu, k = 1) { const m = a.home.clone().lerp(b.home, 0.8); this.cset([m.x - 2.2 * k, 2.7 * k, m.z + 7.4 * k], [b.home.x - 0.5, b.h > 3 ? 1.3 : 0.75, b.home.z], 8); }
+  update(dt: number) {
+    const q = 1 - Math.exp(-this.rate * dt); this.cp.lerp(this.tp, q); this.ct.lerp(this.tt, q); this.shake = Math.max(0, this.shake - dt * 3.2); this.drift += dt; const s = save().set.calm ? 0 : this.shake * 0.35, w = Math.sin(this.drift * 0.5) * 0.12;
+    this.cam.position.set(this.cp.x + w + rnd(s), this.cp.y + rnd(s), this.cp.z); this.cam.lookAt(this.ct.x + rnd(s * 0.4), this.ct.y, this.ct.z); this.cam.updateMatrixWorld(); U.hero.value.copy(this.v.get(this.ally)?.a.p ?? this.ct);
+    for (const x of this.v.values()) { const al = x.a.mat.uniforms.alpha; al.value += ((this.focus && !this.focus.has(x.u.uid) && x.u.side === 0 ? 0 : 1) - al.value) * (1 - Math.exp(-14 * dt)); x.a.shadow.visible = al.value > 0.5; x.a.update(dt, this.cam, 0.5); x.a.body.renderOrder = 10 + x.a.p.z * 0.05; if (x.aura !== undefined && !x.u.dead && Math.random() < dt * 5) aura(this.fx, x.a.p, x.aura); if (x.u.frozen && Math.random() < dt * 6) this.fx.add('shard', x.a.p.clone().add(new V(rnd(1.2), Math.random() * x.h, 0.2)), '#8fb6ff', { s0: 0.4, s1: 0.1, d: 0.6 }); for (const b of x.u.buffs) if (b.k === 'dot' && Math.random() < dt * 4) this.fx.add(ELFX[b.el ?? 'nerofumo'], x.a.p.clone().add(new V(rnd(1), Math.random() * x.h, 0.2)), ELEMENTS[b.el ?? 'nerofumo'].fx, { s0: 0.1, s1: 0.3, d: 0.7, v: [0, 1, 0] }); }
+    this.fx.update(dt, this.cam); if ((this.hudT += dt) > 0) { this.hudT = 0; this.place(); }
+  }
+  dispose() { for (const x of this.v.values()) x.a.dispose(); this.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose?.()); }
+  // ------------------------------------------------ interfaccia
+  private build() {
+    const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1), boss = F.find(f => f.en?.boss);
+    this.ui.innerHTML = `<div class="order"></div><div class="sys"><button class="au">AUTO</button><button class="x2">×1</button><button class="pa" aria-label="Pausa">❚❚</button></div>
+      ${boss ? `<div class="boss" data-u="${boss.uid}"><b>${esc(boss.name)}</b><div class="bar"><i></i><u></u></div><div class="bar tg"><u></u></div></div>` : ''}<div class="ret"><svg viewBox="0 0 100 100" fill="none" stroke="#120d14" stroke-width="12"><path id="rp" d="M50 4L62 22H38ZM96 50L78 62V38ZM50 96L38 78H62ZM4 50L22 38V62Z" fill="#e5342b" stroke-width="7" paint-order="stroke"/><circle cx="50" cy="50" r="33" stroke-width="7"/><circle cx="50" cy="50" r="33" stroke="#f4ead6" stroke-width="3" stroke-dasharray="14 9"/></svg></div>
+      <div class="sp"></div><div class="hint"><span></span></div><div class="acts hid"><button class="mv" data-k="basic"></button><button class="mv" data-k="skill"></button></div>
+      <div class="cards">${T.map(u => `<button class="card" data-u="${u.uid}" aria-label="${u.name}"><div class="f"></div><div class="p"></div><div class="en"></div><div class="st"></div><span class="n"></span><div class="hp"><i></i><u></u><s></s></div><div class="ut">FIRMA!</div></button>`).join('')}</div>`;
+    $('#hud').replaceChildren(this.ui);
+    for (const u of T) { const c = this.card(u.uid); $('.p', c).append(face(u.id, 180)); $('.p', c).style.background = `radial-gradient(circle,#120d1455 27%,transparent 30%) 0 0/.16rem .16rem,${ELEMENTS[u.el].col}`; $('.en', c).innerHTML = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#120d14"/><circle class="er" cx="20" cy="20" r="13.5" fill="none" stroke="${ELEMENTS[u.el].fx}" stroke-width="6" stroke-dasharray="84.8" transform="rotate(-90 20 20)"/><g transform="translate(10.5 10.5) scale(.59)">${elIcon(u.el)}</g></svg>`; tap(c, () => this.onCard(u.uid)); }
+    for (const f of F) { const b = el(`<div class="ebar"><div class="wk">${f.en!.weak.map(elIcon).join('')}</div>${f === boss ? '' : '<div class="bar tg"><u></u></div><div class="bar"><i></i><u></u></div>'}<div class="st"></div></div>`); this.v.get(f.uid)!.bar = b; this.ui.prepend(b); }
+    $$('.mv', this.ui).forEach(b => tap(b, () => this.onMove(b.dataset.k as 'basic'), null));
+    const x2 = $('.x2', this.ui), au = $('.au', this.ui), syn = () => { const s = save().set; x2.textContent = '×' + s.speed; x2.classList.toggle('on', s.speed === 2); au.classList.toggle('on', s.auto); this.stage.timeScale = s.speed === 2 ? 1.7 : 1; }; syn();
+    tap(x2, () => { save().set.speed = save().set.speed === 2 ? 1 : 2; commit(); syn(); }); tap(au, () => { save().set.auto = !save().set.auto; commit(); syn(); if (save().set.auto && this.act) this.auto(); }); tap($('.pa', this.ui), () => this.pause());
+    this.sync(); this.order();
+  }
+  private card = (uid: string) => $(`.card[data-u="${uid}"]`, this.ui);
+  private pause() {
+    this.paused = true; this.stage.paused = true; const s = screen(`<div class="veil" style="z-index:0"></div><div style="left:1rem;right:1rem;top:32%;display:flex;flex-direction:column;gap:.35rem;z-index:2"><div style="font-size:1.5rem;color:#f4ead6;margin-bottom:.3rem">${ransom('Pausa', { cls: 'pop' })}</div><button class="btn red a">Riprendi</button>${this.o.noFlee ? '' : '<button class="btn bone b">Abbandona la battaglia</button>'}</div>`, 'dlg', { back: () => off() });
+    s.el.querySelector('.back')?.remove(); const off = () => { this.paused = false; this.stage.paused = false; s.close(); }; tap(s.el.querySelector('.a'), off); tap(s.el.querySelector('.b'), () => { off(); this.quit = true; this.act?.({ kind: 'basic' }); });
+  }
+  private place() {
+    for (const x of this.v.values()) if (x.bar) { const p = this.stage.project(x.a.p.clone().add(new V(0, x.h + (x.u.en?.boss ? 0.1 : 0.28), 0))); x.bar.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translateY(-100%)`; }
+    const t = this.v.get(this.target), r = $('.ret', this.ui); if (t && r) { const p = this.stage.project(t.a.p.clone().add(new V(0, t.h * 0.5, 0))); r.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; r.style.opacity = this.act && !t.u.dead && this.wantsFoe() ? '1' : '0'; }
+  }
+  private wantsFoe() { const u = this.sim.active; return !!u && ['foe', 'blast', 'foes'].includes(u.ch?.[this.pick].target ?? ''); }
+  /** Porta l'HUD allo stato della simulazione. */
+  private sync() {
+    for (const x of this.v.values()) {
+      const u = x.u, k = Math.max(0, u.hp / u.maxHp), bar = u.side ? (u.en!.boss ? $('.boss', this.ui) : x.bar!) : this.card(u.uid);
+      if (u.side) { const [tg, hp] = u.en!.boss ? [$('.tg', bar), $('.bar', bar)] : [$('.tg', bar), $$('.bar', bar)[1]]; for (const e of hp.children) (e as HTMLElement).style.transform = `scaleX(${k})`; ($('u', tg)).style.transform = `scaleX(${u.broken ? 0 : u.tough / u.maxTough})`; x.bar!.style.opacity = u.dead ? '0' : '1'; x.bar!.classList.toggle('brk', u.broken); $('.st', x.bar!).innerHTML = chips(u); }
+      else { $('.hp i', bar).style.transform = `scaleX(${k})`; const g = $('.hp u', bar); g.style.transform = `scaleX(${k})`; g.classList.toggle('lo', k < 0.3); $('.hp s', bar).style.transform = `scaleX(${Math.min(1, u.shield / u.maxHp)})`; $('.n', bar).textContent = String(Math.ceil(u.hp)); $('.er', bar).setAttribute('stroke-dashoffset', String(84.8 * (1 - u.energy / u.maxEnergy))); bar.classList.toggle('rdy', u.energy >= u.maxEnergy && !u.dead && !this.ultQ.includes(u.uid)); bar.classList.toggle('ko', u.dead); bar.classList.toggle('act', this.sim.active === u); $('.st', bar).innerHTML = chips(u); }
+    }
+    const sp = $('.sp', this.ui); if (sp.childElementCount !== this.sim.maxSp + 1) sp.innerHTML = '<i></i>'.repeat(this.sim.maxSp) + '<b></b>'; [...sp.children].forEach((e, i) => e.classList.toggle('on', i < this.sim.sp)); $('b', sp).textContent = `${this.sim.sp}/${this.sim.maxSp}`;
+  }
+  private orderKey = '';
+  private order() { const o = this.sim.order(6), k = o.map(u => u.uid).join(); if (k === this.orderKey) return; this.orderKey = k; const h = $('.order', this.ui); h.replaceChildren(...o.map(u => { const d = el(`<div class="${u.side ? 'f' : ''}"></div>`); d.append(face(u.id, 90)); return d; })); h.animate([{ transform: 'translateY(.5rem)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.12,.9,.2,1.1)' }); }
+  // ------------------------------------------------ input
+  private onCard(uid: string) {
+    const u = this.sim.get(uid); if (u.dead) return;
+    if (this.act && this.sim.active!.ch![this.pick].target === 'ally' && !(u.energy >= u.maxEnergy)) { this.ally = uid; this.picks(); return; }
+    if (u.energy >= u.maxEnergy && !this.ultQ.includes(uid)) { this.ultQ.push(uid); this.sync(); this.act?.({ kind: 'basic' }); } else if (u.energy < u.maxEnergy) this.info(u);
+  }
+  private info(u: Unit) { this.stage.paused = true; const s = sheet(this.ui, `<h2>${esc(u.name)}</h2>${u.ch ? (['basic', 'skill', 'ult'] as const).map(k => `<p><b class="an">${u.ch![k].name}</b><br>${esc(moveDesc(u.ch![k]))}</p>`).join('') + `<p><b class="an">${u.ch.passive.name}</b><br>${esc(u.ch.passive.desc)}</p>` : ''}`); const c = s.close; const iv = setInterval(() => { if (!s.el.isConnected) { clearInterval(iv); this.stage.paused = this.paused; } }, 100); tap(s.el, () => c()); }
+  private onMove(k: 'basic' | 'skill') { if (!this.act) return; if (k === 'skill' && !this.sim.can('skill')) { sfx('no'); const e = $('.sp', this.ui); e.animate([{ transform: 'none' }, { transform: 'translateX(.15rem)' }, { transform: 'translateX(-.15rem)' }, { transform: 'none' }], 200); return; } if (this.pick === k) { sfx('enter'); buzz('medium'); this.act({ kind: k }); } else { this.pick = k; sfx('tap'); buzz(); this.moves(); } }
+  private picks() { const m = this.sim.active?.ch?.[this.pick].target; $$('.card', this.ui).forEach(c => c.classList.toggle('pick', !!this.act && (m === 'team' || (m === 'ally' && c.dataset.u === this.ally)))); }
+  private moves() {
+    const u = this.sim.active; if (!u?.ch) return; const E = ELEMENTS[u.el];
+    $$('.mv', this.ui).forEach(b => { const k = b.dataset.k as 'basic' | 'skill', m = u.ch![k]; b.innerHTML = `<span class="c">${k === 'basic' ? '+1' : '−1'}</span><small>${k === 'basic' ? 'Base' : 'Tecnica'}</small><b>${esc(m.name)}</b>`; b.classList.toggle('sel', this.pick === k); b.classList.toggle('no', k === 'skill' && this.sim.sp < 1); b.style.setProperty('--ec', E.col); b.style.setProperty('--et', u.el === 'biacca' || u.el === 'zolfo' ? '#120d14' : '#fff'); });
+    $('.hint span', this.ui).textContent = moveDesc(u.ch[this.pick]); this.picks();
+  }
+  private swipe?: { x: number; y: number }; private onDown = (e: PointerEvent) => { this.swipe = { x: e.clientX, y: e.clientY }; };
+  private onUp = (e: PointerEvent) => {
+    const s = this.swipe; this.swipe = undefined; if (!s || !this.act) return; const dx = e.clientX - s.x, dy = e.clientY - s.y, f = this.sim.foes().sort((a, b) => this.v.get(a.uid)!.home.x - this.v.get(b.uid)!.home.x);
+    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) { const i = f.findIndex(u => u.uid === this.target); this.aim(f[(i + (dx > 0 ? 1 : -1) + f.length) % f.length].uid); return; }
+    const b = this.stage.canvas.getBoundingClientRect(); let best = '', bd = 80; for (const u of f) { const x = this.v.get(u.uid)!, p = this.stage.project(x.a.p.clone().add(new V(0, x.h * 0.5, 0))), d = Math.hypot(e.clientX - b.left - p.x, e.clientY - b.top - p.y); if (d < bd) { bd = d; best = u.uid; } } if (best) { if (best === this.target) this.foeInfo(best); else this.aim(best); }
+  };
+  private aim(uid: string) { this.target = uid; sfx('tap'); buzz(); const r = $('.ret svg', this.ui); r.animate([{ scale: 2 }, { scale: 1 }], { duration: 200 }); }
+  private foeInfo(uid: string) { const u = this.sim.get(uid), d = u.en!; this.stage.paused = true; const s = sheet(this.ui, `<h2>${esc(d.name)} <span class="tag red">Liv. ${u.lvl}</span></h2><p class="el">${esc(d.lore)}</p><p>Debole a ${d.weak.map(w => `${elIcon(w)} ${ELEMENTS[w].name}`).join(' &nbsp; ')}</p><p>PV ${Math.ceil(u.hp)} / ${u.maxHp} · Tenacia ${Math.ceil(u.tough)} / ${u.maxTough}</p>`); const iv = setInterval(() => { if (!s.el.isConnected) { clearInterval(iv); this.stage.paused = this.paused; } }, 100); tap(s.el, () => s.close()); }
+  // ------------------------------------------------ ciclo
+  private ms = (n: number) => new Promise<void>(r => { let left = n; let t0 = performance.now(); const f = (t: number) => { const d = Math.min(60, t - t0); t0 = t; if (!this.stage.paused) left -= d * this.stage.timeScale; left <= 0 ? r() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  async start(): Promise<Result> {
+    this.stage.set(this, true); U.fog.value.set(this.theme.bg); U.fogR.value.set(this.theme.fog[0] + 11, this.theme.fog[1] + 14); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
+    for (const x of this.v.values()) { const d = x.u.side ? 1 : -1; x.a.p.x += d * 5; x.a.anim.play(x.u.side ? 'mobAtk' : 'dash'); void this.glide(x, x.home, 260); }
+    this.big(this.set.ambush ? 'Imboscata' : this.set.ambushed ? 'Sorpresi' : this.o.boss ? 'Primo Proto' : 'In guardia'); sfx('enter'); await this.ms(850);
+    const S = this.sim; let guard = 0;
+    while (!S.over && !this.quit && guard++ < 900) {
+      await this.doUlts(); if (S.over) break; const prev = S.next(); this.sync(); this.order(); await this.play(prev);
+      const u = S.active; if (!u || u.side || S.over) { await this.ms(u?.side ? 0 : 60); continue; }
+      const x = this.v.get(u.uid)!; this.onAlly(x); sfx('turn'); this.pick = 'basic'; if (S.get(this.target).dead) this.target = S.foes()[0].uid; if (!S.team().some(a => a.uid === this.ally) || this.ally === u.uid) this.ally = [...S.team()].sort((a, b) => (a === u ? 2 : a.hp / a.maxHp) - (b === u ? 2 : b.hp / b.maxHp))[0].uid;
+      let done = false;
+      while (!done && !S.over && !this.quit) {
+        await this.doUlts(); if (S.over) break; if (S.active !== u) break; if (S.get(this.target).dead) this.target = S.foes()[0]?.uid; this.sync(); this.order();
+        const kind = await this.choose(u); if (this.quit) break; if (this.ultQ.length) continue; done = true;
+        const m = u.ch![kind]; this.sync(); const evs = S.act(kind, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.order();
+      }
+    }
+    w.removeEventListener('pointerdown', this.onDown); w.removeEventListener('pointerup', this.onUp); this.stage.timeScale = 1; const win = S.win && !this.quit; this.ui.classList.add('end'); $('.acts', this.ui).classList.add('hid');
+    if (win) { for (const u of S.team()) this.v.get(u.uid)!.a.anim.rest('win'); const m = this.v.get(S.team()[Math.floor(S.team().length / 2)].uid)!; this.cset([m.home.x - 0.6, 2.2, m.home.z + 6.4], [m.home.x, 1.1, m.home.z], 4); sfx('win'); buzz('success'); this.big('Corretti'); await this.ms(1150); } else if (!this.quit) { sfx('lose'); await this.ms(700); }
+    this.ui.remove(); return { win, hp: S.units.filter(u => u.side === 0).map(u => u.dead ? 0 : u.hp / u.maxHp), stats: S.stats, quit: this.quit };
+  }
+  private auto() { const g = this.sim.suggest(); if (g.ult) { this.ultQ.push(g.ult); const m = this.sim.get(g.ult).ch!.ult; if (m.target === 'ally') this.ally = g.target; else if (m.target !== 'team') this.target = g.target; this.act?.({ kind: 'basic' }); return; } const m = this.sim.active!.ch![g.kind]; if (m.target === 'ally') this.ally = g.target; else if (m.target !== 'team' && m.target !== 'self') this.target = g.target; this.pick = g.kind; this.moves(); void this.ms(260).then(() => this.act?.({ kind: g.kind })); }
+  private choose(u: Unit): Promise<'basic' | 'skill'> {
+    return new Promise(r => { const a = $('.acts', this.ui); this.act = x => { this.act = undefined; a.classList.add('hid'); this.hintOn(false); this.picks(); this.lesson(''); r(x.kind); }; this.moves(); a.classList.remove('hid'); this.hintOn(true); if (save().set.auto) this.auto(); else if (this.o.tuto) this.tutorial(u); });
+  }
+  private hintOn(v: boolean) { $('.hint', this.ui).style.opacity = v ? '1' : '0'; }
+  private tutorial(u: Unit) { const n = this.sim.stats.turns; const s = u.energy >= u.maxEnergy ? 'Il ritratto brucia: toccalo e firma con lo schermo.' : n < 3 ? 'Tocca il tasto acceso per colpire. L\'altro consuma un Punto Firma ma picchia più forte.' : 'Le icone sopra i nemici sono le loro debolezze: svuota la barra bianca per spezzarli.'; this.lesson(s); }
+  private lesson(t: string) { $('.les', this.ui)?.remove(); if (t) this.ui.append(el(`<div class="les" style="position:absolute;left:2rem;right:.4rem;top:calc(var(--st) + 1.7rem);pointer-events:none"><div class="row" style="font-size:.42rem">${t}</div></div>`)); }
+  private async doUlts() { while (this.ultQ.length && !this.sim.over) { const id = this.ultQ.shift()!, u = this.sim.get(id); if (u.dead || u.energy < u.maxEnergy) continue; if (this.sim.get(this.target).dead) this.target = this.sim.foes()[0]?.uid; const m = u.ch!.ult; await this.sign(u); const evs = this.sim.ult(id, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.sync(); this.order(); } }
+  /** La "Firma": cut-in a tutto schermo, il giocatore firma con uno swipe. */
+  private async sign(u: Unit) {
+    const c = u.ch!, E = ELEMENTS[u.el], skipIt = save().set.auto || save().set.calm; sfx('ult'); buzz('heavy'); this.stage.paused = true;
+    const p = new Portrait('bust', 'por'), o = el(`<div class="ult" style="--ec:${E.col}"><div class="rays"></div><div class="band"></div><div class="nm" style="font-size:${Math.min(1.25, 13 / c.ult.name.length).toFixed(2)}rem">${ransom(c.ult.name, { cls: 'pop', bare: 0 })}<div class="q"><span>${esc(c.quote)}</span></div></div><div class="sg"><span class="x">✕</span><div class="ln"></div><i class="fg"></i><div class="fn">${esc(c.name)}</div><div class="hnt">Firma con il dito</div></div><svg class="trail"><path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`);
+    o.querySelector('.band')!.after(p.cv); void p.set(c.id, { expr: 'shout' }); $('#top').append(o); const path = $('path', o) as unknown as SVGPathElement; let d = '', len = 0, lx = 0, ly = 0, on = false; const R = $('#app').getBoundingClientRect();
+    await new Promise<void>(r => { let ok = false; const fin = () => { if (!ok) { ok = true; r(); } }; o.onpointerdown = e => { on = true; lx = e.clientX; ly = e.clientY; d = `M${lx - R.left} ${ly - R.top}`; len = 0; }; o.onpointermove = e => { if (!on) return; len += Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; d += `L${lx - R.left} ${ly - R.top}`; path.setAttribute('d', d); if (len > R.width * 0.42) { on = false; fin(); } }; o.onpointerup = () => { on = false; if (len > 60) fin(); }; setTimeout(fin, skipIt ? 480 : 2600); });
+    o.classList.add('signed'); sfx('sign'); buzz('heavy'); await wait(skipIt ? 260 : 480); o.append(el('<div class="flashw"></div>')); o.classList.add('off'); this.stage.paused = this.paused; await wait(150); p.stop(); o.remove();
+  }
+  // ------------------------------------------------ riproduzione eventi
+  private glide(x: Vu, to: THREE.Vector3, ms: number) { const a = x.a.p.clone(); return new Promise<void>(r => { let t = 0; const f = () => { if (!this.stage.paused) t += 16.7 * this.stage.timeScale; const k = Math.min(1, t / ms), e = 1 - Math.pow(1 - k, 3); x.a.p.lerpVectors(a, to, e); x.a.p.y = Math.sin(k * Math.PI) * 0.35; k < 1 ? requestAnimationFrame(f) : (x.a.p.y = to.y, r()); }; f(); }); }
+  private big(w: string) { this.ui.append(el(`<div class="bigw" style="font-size:${Math.min(1.9, 11.5 / w.length).toFixed(2)}rem">${ransom(w, { bare: 0 })}</div>`)); const e = this.ui.lastElementChild!; setTimeout(() => e.remove(), 960); }
+  private call(name: string, foe: boolean) { $$('.call', this.ui).forEach(e => e.remove()); const e = el(`<div class="call ${foe ? 'f' : ''}"><div>${esc(name)}</div></div>`); this.ui.append(e); setTimeout(() => e.remove(), 1060); }
+  private num(x: Vu, t: string, cls = '', col = '') { const p = this.stage.project(x.a.p.clone().add(new V(rnd(0.9), x.h * (0.55 + Math.random() * 0.3), 0.4))), e = el(`<div class="dmg ${cls}" style="--x:${p.x.toFixed(0)}px;--y:${p.y.toFixed(0)}px;${col ? `color:${col}` : ''}">${t}</div>`); this.ui.append(e); setTimeout(() => e.remove(), 840); }
+  private async play(evs: Ev[]) {
+    let i = 0; while (i < evs.length) { const e = evs[i]; if (e.t === 'act') { let j = i + 1; while (j < evs.length && !['act', 'turn', 'end'].includes(evs[j].t)) j++; await this.action(e, evs.slice(i + 1, j)); i = j; } else { await this.one(e); i++; } }
+    this.sync();
+  }
+  private async action(e: Extract<Ev, { t: 'act' }>, rest: Ev[]) {
+    const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, D = CLIPS[clip].dur * 1000, calm = save().set.calm;
+    if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
+    const big = e.kind === 'ult', self = !off; if (off && !u.side) this.focus = new Set([e.u]);
+    if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.6 : 1));
+    if (off && !ranged) { const to = e.all ? new V(0.2 * dir, 0, u.side ? 0.6 : -0.9) : main.home.clone().add(new V(-dir * (1.15 + (main.h > 3 ? 0.7 : 0)), 0, 0.35 * dir)); if (!u.side) { a.a.anim.play('dash'); sfx('dash'); for (let k = 0; k < 5; k++) this.fx.add('line', a.a.p.clone().add(new V(rnd(), 0.4 + Math.random() * 1.4, 0.2)), k % 2 ? a.col : '#120d14', { s0: 1.8, s1: 0.3, d: 0.3, r: 0.5 }); } await this.glide(a, to, u.side ? 200 : 150); }
+    a.a.anim.play(clip); if (ranged && !self) for (let k = 0; k < 10; k++) this.fx.add(ELFX[u.el], a.a.p.clone().add(new V(rnd(1.6), Math.random() * 2.2, 0.2)), a.col, { s0: 0.1, s1: 0.5, d: 0.45, v: [0, 1.6, 0], r: Math.random() * 6 });
+    await this.ms(D * (clip === 'punch' ? 0.26 : 0.38)); if (off && !ranged) sfx('slash');
+    const hits = rest.filter(x => x.t === 'hit').length; let seen = 0, chain = 0;
+    if (off && ranged) for (const f of foes) { this.fx.add('ring', f.home.clone().setY(0.08), a.col, { s0: 0.5, s1: 3.4, d: 0.5, flat: true }); for (let k = 0; k < 5; k++) this.fx.add(ELFX[u.el], f.home.clone().add(new V(rnd(1.4), 2.6 + Math.random(), 0.2)), a.col, { s0: 0.7, s1: 0.3, d: 0.3, v: [0, -7, 0], r: Math.random() * 6 }); }
+    const group = foes.length > 1; for (const x of rest) {
+      if (x.t === 'hit') { this.hit(x, a, big, clip); seen++; chain++; if (group && chain % foes.length) continue; if (!calm && (x.crit || big)) { const ts = this.stage.timeScale; this.stage.timeScale = 0.06; await wait(big ? 70 : 55); this.stage.timeScale = ts; } if (seen < hits) await this.ms(group ? 130 : 105); } else await this.one(x, true);
+    }
+    this.sync(); if (self) { this.fx.add('ring', a.home.clone().setY(0.1), a.col, { s0: 0.6, s1: 4, d: 0.6, flat: true }); }
+    await this.ms(self ? 420 : big ? 420 : 240); if (off && !ranged && !u.dead) { await this.glide(a, a.home, 190); } else if (!u.dead) a.a.p.copy(a.home); this.focus = undefined; if (u.side || this.sim.active?.uid !== u.uid) this.wide(6);
+  }
+  private hit(x: Extract<Ev, { t: 'hit' }>, a: Vu, big: boolean, clip: string) {
+    const d = this.v.get(x.u)!, col = d.u.side ? a.col : '#e5342b', at = d.a.p.clone().add(new V(rnd(0.4), d.h * 0.5, 0.35)); d.a.flash('#ffffff', 1); if (!d.u.dead && d.a.anim.clip !== 'ko') d.a.anim.play(d.u.side ? 'mobHit' : 'hit');
+    this.fx.impact(at, col, (x.crit ? 1.35 : 1) * (big ? 1.3 : 0.95)); if (clip === 'slash' || clip === 'thrust') this.fx.slash(at, col, clip === 'thrust' ? 0.4 + rnd(0.5) : rnd(2.4), 2.4 + (big ? 1 : 0)); if (clip === 'smash') this.fx.add('ring', d.a.p.clone().setY(0.08), '#120d14', { s0: 0.6, s1: 4, d: 0.36, flat: true }); this.fx.spray(ELFX[x.el], at, col, 5, 4, { s0: 0.24 });
+    this.shake = Math.max(this.shake, big ? 1 : x.crit ? 0.8 : 0.45); sfx(x.crit ? 'crit' : 'hit'); if (x.last) buzz(x.crit || big ? 'heavy' : 'medium'); this.num(d, x.dmg + (x.crit ? '!' : ''), x.crit ? 'cr' : x.weak || !d.u.side ? '' : 'sm', d.u.side ? (x.crit ? '#ffe14a' : x.weak ? '#fff' : '#cfc3cf') : '#ff8a7a'); this.syncOne(d, x.tough);
+  }
+  private syncOne(d: Vu, tough: number) { void tough; void d; this.sync(); }
+  private async one(e: Ev, inAct = false) {
+    const x = 'u' in e ? this.v.get(e.u) : undefined;
+    switch (e.t) {
+      case 'dot': this.num(x!, String(e.dmg), 'sm', ELEMENTS[e.el].fx); x!.a.flash(ELEMENTS[e.el].fx, 0.8); this.fx.spray(ELFX[e.el], x!.a.p.clone().setY(x!.h / 2), ELEMENTS[e.el].fx, 7, 3); sfx('debuff'); this.sync(); await this.ms(320); break;
+      case 'break': { this.big('Rottura'); sfx('break'); buzz('heavy'); this.shake = 1.2; const at = x!.a.p.clone().setY(x!.h / 2); this.fx.spray('shard', at, '#ffffff', 16, 9, { s0: 0.5 }); this.fx.add('ring', at, ELEMENTS[e.el].fx, { s0: 0.5, s1: 7, d: 0.5 }); this.fx.add('burst', at, '#120d14', { s0: 1, s1: 5, d: 0.28 }); x!.a.anim.rest('mobBreak'); x!.a.anim.play('mobBreak'); if (!save().set.calm) { const t = this.stage.timeScale; this.stage.timeScale = 0.05; await wait(110); this.stage.timeScale = t; } await this.ms(240); break; }
+      case 'recover': x!.a.anim.rest('mob'); x!.a.anim.clip = 'mob'; this.num(x!, 'Si rialza', 'tx'); this.sync(); await this.ms(200); break;
+      case 'heal': this.num(x!, '+' + e.v, 'he'); for (let i = 0; i < 6; i++) this.fx.add('cross', x!.a.p.clone().add(new V(rnd(1.2), Math.random() * 1.6, 0.3)), '#8df08d', { s0: 0.1, s1: 0.5, d: 0.6, v: [0, 1.4, 0] }); sfx('heal'); this.sync(); await this.ms(inAct ? 70 : 220); break;
+      case 'shield': this.num(x!, 'Scudo', 'tx', '#8fd8ff'); this.fx.add('ring', x!.a.p.clone().setY(1), '#8fd8ff', { s0: 0.4, s1: 3, d: 0.5 }); sfx('shield'); this.sync(); await this.ms(70); break;
+      case 'buff': { const g = e.v > 0 && e.k !== 'vuln' && e.k !== 'dot'; this.num(x!, BN[e.k]?.[g ? 0 : 1] ?? e.k, 'tx', g ? '#ffe14a' : '#e0a3ff'); this.fx.add(g ? 'line' : 'splat', x!.a.p.clone().add(new V(0, 1, 0.3)), g ? '#ffe14a' : '#8a3fc4', { s0: 0.3, s1: 1.6, d: 0.4, r: 1.57 }); sfx(g ? 'buff' : 'debuff'); await this.ms(60); break; }
+      case 'ko': { const v = x!; this.sync(); sfx('ko'); if (v.u.side) { v.a.flash('#ffffff', 1); this.fx.spray('glyph', v.a.p.clone().setY(v.h / 2), '#120d14', 12, 6, { s0: 0.6, g: -3 }); this.fx.spray('page', v.a.p.clone().setY(v.h / 2), '#f4ead6', 7, 5, { s0: 0.6, g: -3 }); const g = v.a.mat.uniforms.gone; const f = () => { g.value = Math.min(1, g.value + 0.045); g.value < 1 ? requestAnimationFrame(f) : (v.a.group.visible = false); }; f(); } else { v.a.anim.play('ko'); } await this.ms(180); break; }
+      case 'revive': this.big('Non così'); x!.a.flash('#c06bff', 1); sfx('heal'); this.sync(); await this.ms(420); break;
+      case 'skip': this.num(x!, e.why, 'tx', '#8fb6ff'); this.fx.spray('shard', x!.a.p.clone().setY(1), '#8fb6ff', 10, 5); sfx('break'); await this.ms(420); break;
+      case 'charge': { this.call(e.move + '…', true); sfx('charge'); this.cset([x!.home.x - 1.8, 2.4, x!.home.z + 8], [x!.home.x, x!.h * 0.55, x!.home.z], 4); for (let i = 0; i < 26; i++) { const q = Math.random() * 6.28; this.fx.add('glyph', x!.home.clone().add(new V(Math.cos(q) * 3, 2 + Math.sin(q) * 2.4, 0.4)), i % 2 ? '#e3b04b' : '#e5342b', { s0: 0.7, s1: 0.1, d: 0.9, v: [-Math.cos(q) * 3, -Math.sin(q) * 2.4, 0] }); await this.ms(30); } this.num(x!, 'Rompilo prima del prossimo turno!', 'tx', '#ffe14a'); await this.ms(500); this.wide(); break; }
+      case 'sp': case 'energy': this.sync(); break;
+    }
+  }
+}
+const BN: Record<string, [string, string]> = { atk: ['Attacco ↑', 'Attacco ↓'], def: ['Difesa ↑', 'Difesa ↓'], spd: ['Velocità ↑', 'Velocità ↓'], crit: ['Critico ↑', 'Critico ↓'], dmg: ['Danni ↑', 'Danni ↓'], vuln: ['Esposto', 'Esposto'], dot: ['Danno continuo', 'Danno continuo'], advance: ['Tocca a te!', ''], delay: ['', 'Ritardato'], freeze: ['', 'Congelato'], taunt: ['Provoca', ''] };
+const SH: Record<string, string> = { atk: 'ATT', def: 'DIF', spd: 'VEL', crit: 'CRI', dmg: 'DAN', vuln: 'ESP', taunt: 'PRO', dot: 'DOT' };
+const chips = (u: Unit) => { const m = new Map<string, number>(); for (const b of u.buffs) m.set(b.k, (m.get(b.k) ?? 0) + (b.k === 'vuln' || b.k === 'dot' ? -1 : b.v)); return [...m].slice(0, 3).map(([k, v]) => `<b class="${v < 0 ? 'd' : ''}">${SH[k] ?? k}${k === 'dot' || k === 'vuln' || k === 'taunt' ? '' : v > 0 ? '↑' : '↓'}</b>`).join(''); };
+/** Schermata di fine battaglia. */
+export async function results(win: boolean, o: { hero: string; title?: string; rows: [string, string, string][]; buttons?: string[] }): Promise<number> {
+  const s = screen(`${astrolabe()}<div class="slab"></div><div class="h">${ransom(o.title ?? (win ? 'Refusi corretti' : 'Cancellati'), { cls: 'pop', bare: 0.1 })}</div><div class="inf">${o.rows.map((r, i) => `<div class="row" style="--i:${i}">${icon(r[0])}${esc(r[1])}<b>${esc(r[2])}</b></div>`).join('')}</div><div class="bot">${(o.buttons ?? ['Avanti']).map((b, i) => `<button class="btn ${i ? 'bone' : win ? 'red' : 'gold'}">${b}</button>`).join('')}</div>`, 'res dots ' + (win ? '' : 'lose'));
+  const p = new Portrait('bust', 'por'); s.el.querySelector('.slab')!.after(p.cv); void p.set(o.hero, { expr: win ? 'smirk' : 'hurt' });
+  const i = await new Promise<number>(r => $$('.bot .btn', s.el).forEach((b, k) => tap(b, () => r(k)))); p.stop(); s.close(); return i;
+}

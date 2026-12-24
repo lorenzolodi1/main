@@ -127,4 +127,4 @@ export const CHARS: CharData[] = [
 ];
 export const CHAR: Record<string, CharData> = Object.fromEntries(CHARS.map(c => [c.id, c]));
 export const pct = (v: number) => Math.round(v * 100) + '%';
-export const moveDesc = (m: Move) => m.desc.replace('%m', pct(m.mult)).replace('%s', pct(m.side ?? 0));
+export const moveDesc = (m: Move) => m.desc.replace(/^%m/, `Infligge il ${pct(m.mult)} dell'attacco`).replace('%m', pct(m.mult)).replace('%s', pct(m.side ?? 0));

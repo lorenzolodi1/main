@@ -18,8 +18,9 @@ export interface Foe { actor: Actor; ids: string[]; home: [number, number]; x: n
 /** Livello ostile: isole di pagine sopra il vuoto, generate dal seme. */
 export class Room extends Roam {
   foes: Foe[] = []; onTouch?: (f: Foe, ambush: 'us' | 'them' | '') => void; gates: { x: number; z: number }[] = []; end = -9; private far: THREE.Object3D[] = []; chests: { x: number; z: number; mesh: THREE.Object3D; open: boolean }[] = [];
-  static async make(stage: Stage, player: string, seed: number, kind: RoomKind, theme: Theme): Promise<Room> { const r = new Room(stage); r.build(rng(seed), kind, theme); U.fog.value.set(theme.bg); U.fogR.value.set(...theme.fog); r.scene.background = new THREE.Color(theme.bg); await r.spawnPlayer(player, 0, r.startZ); return r; }
-  startZ = 6;
+  static async make(stage: Stage, player: string, seed: number, kind: RoomKind, theme: Theme): Promise<Room> { const r = new Room(stage); r.theme = theme; r.build(rng(seed), kind, theme); r.enter(); r.scene.background = new THREE.Color(theme.bg); await r.spawnPlayer(player, 0, r.startZ); return r; }
+  startZ = 6; theme!: Theme; cleared = false;
+  enter() { U.fog.value.set(this.theme.bg); U.fogR.value.set(...this.theme.fog); }
   private slab(k: Kit, r: Rng, R: Rect, t: Theme, cell: CellName) { const w = R.x1 - R.x0, d = R.z1 - R.z0, x = (R.x0 + R.x1) / 2, z = (R.z0 + R.z1) / 2; k.box(x, -0.5, z, w, 0.5, d, t.edge, { topCol: t.floor, top: cell, topRep: [Math.max(1, Math.round(w / 2.6)), Math.max(1, Math.round(d / 2.6))], line: 0.07 }); for (let i = 1; i < 4; i++) k.box(x + (r() - .5) * .3, -0.5 - i * 0.24, z + (r() - .5) * .3, w - 0.25 * i, 0.2, d - 0.25 * i, i % 2 ? BONE : t.edge, { line: 0.04 }); this.walk.push(R); }
   private build(r: Rng, kind: RoomKind, t: Theme) {
     const k = new Kit(), big = kind === 'fight' || kind === 'elite'; this.camX = 0.75;
@@ -47,6 +48,8 @@ export class Room extends Roam {
   }
   async addFoe(ids: string[], x: number, z: number, elite: boolean) { const H = { capolettera: 2.7, legame: 2.8, minio: 5, parentesi: 1.9 }[ids[0]] ?? 1.75; const a = await this.addActor(ids[0], x, z, H, 'mob'); const spot = { id: 'foe' + this.foes.length, label: '', icon: 'sword', x, z, r: 1.7, h: H, actor: a, act: () => this.onTouch?.(f, 'us') }; const f: Foe = { actor: a, ids, home: [x, z], x, z, alert: 0, spot, elite, t: Math.random() * 9, dir: Math.random() * 6 }; this.foes.push(f); this.spots.push(spot); return f; }
   spawnPoint(r: Rng): [number, number] { for (let i = 0; i < 300; i++) { const w = pick(r, this.walk), x = w.x0 + 1 + r() * (w.x1 - w.x0 - 2), z = w.z0 + 1 + r() * (w.z1 - w.z0 - 2); if (this.free(x, z, .7) && z < this.startZ - 5 && !this.foes.some(f => Math.hypot(f.x - x, f.z - z) < 2.6) && !this.chests.some(c => Math.hypot(c.x - x, c.z - z) < 1.4)) return [x, z]; } return [0, this.end + 3]; }
+  /** Punto libero più vicino a quello chiesto (per incontri e bancarelle). */
+  near(x: number, z: number): [number, number] { for (let R = 0; R < 5; R += 0.4) for (let a = 0; a < 8; a++) { const X = x + Math.cos(a * 0.785) * R, Z = z + Math.sin(a * 0.785) * R; if (this.free(X, Z, 1.15) && Z > this.end + 2.4) return [X, Z]; } return [x, z]; }
   addChest(x: number, z: number) { const k = new Kit(); k.box(0, 0, 0, 0.9, 0.5, 0.6, '#7c5238', { front: 'wood', sides: 'wood' }); k.box(0, 0.5, 0, 0.94, 0.22, 0.64, '#e3b04b', { top: 'hatch' }); k.box(0, 0.36, 0.33, 0.2, 0.26, 0.06, '#e5342b'); const m = k.build(); m.position.set(x, 0, z); m.rotation.y = (Math.random() - .5) * .8; this.scene.add(m); const c = { x, z, mesh: m as THREE.Object3D, open: false }; this.chests.push(c); return c; }
   removeFoe(f: Foe) { f.actor.dispose(); this.actors = this.actors.filter(a => a !== f.actor); this.foes = this.foes.filter(x => x !== f); this.spots = this.spots.filter(s => s !== f.spot); }
   private ai(dt: number) {
@@ -65,7 +68,7 @@ export function arena(t: Theme, seed: number, boss = false): THREE.Scene {
   const s = new THREE.Scene(), k = new Kit(), r = rng(seed); s.background = new THREE.Color(t.bg);
   k.cyl(0, -0.5, 0, 6.6, 6.6, 0.5, t.edge, { seg: 28, topCol: t.floor, line: 0.09 }); for (let i = 1; i < 5; i++) k.cyl((r() - .5) * .5, -0.5 - i * .32, (r() - .5) * .5, 6.6 - i * .55, 6.6 - i * .5, 0.26, i % 2 ? BONE : t.edge, { seg: 24, line: 0.05 });
   k.box(0, 0, 0, 7.4, 0.025, 7.4, t.floor, { top: 'text', topRep: [2, 2], rotY: 0.5, line: 0 }); k.box(1.4, 0.02, -2.6, 3.4, 0.02, 3, t.floor, { top: 'proof', rotY: -0.3, line: 0.015 }); k.box(-2.4, 0.02, 2.8, 2.8, 0.02, 2.6, t.floor, { top: 'glyphs', rotY: 0.9, line: 0.015 });
-  for (let i = 0; i < 26; i++) { const a = r() * 6.283, R = 10 + r() * 14, h = 2 + r() * 8; k.box(Math.sin(a) * R, -3.4, Math.cos(a) * R, 1.8 + r() * 2, h, 1.8 + r() * 1.6, pick(r, [...t.props, BONE]), { front: pick(r, ['windows', 'glyphs', 'typecase', 'spine'] as const), sides: 'glyphs', rotY: a, rotZ: (r() - .5) * .4, line: 0.09 }); }
+  for (let i = 0; i < 26; i++) { const a = r() * 6.283, R = 15 + r() * 15, h = 3 + r() * 6; k.box(Math.sin(a) * R, -5.4, Math.cos(a) * R, 1.8 + r() * 2, h, 1.8 + r() * 1.6, pick(r, [...t.props, BONE]), { front: pick(r, ['windows', 'glyphs', 'typecase', 'spine'] as const), sides: 'glyphs', rotY: a + Math.PI, rotZ: (r() - .5) * .4, line: 0.09 }); }
   if (boss) for (const x of [-4.4, 4.4]) { k.cyl(x, 0, -4.6, 0.6, 0.5, 5.5, t.edge, { seg: 8, cell: 'typecase' }); k.box(x, 5.5, -4.6, 1.5, .5, 1.5, '#e3b04b'); }
   s.add(k.build(), inkSea(t.seaA, t.seaB, t.seaC, -2.6)); return s;
 }

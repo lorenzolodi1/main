@@ -26,7 +26,7 @@ export function getAtlas(key: string, make: () => Rig, scale: number, keep = 14)
   const k = key + '@' + scale; let a = cache.get(k);
   if (a) cache.delete(k); else a = bake(make(), scale);
   cache.set(k, a);
-  if (cache.size > keep) cache.delete(cache.keys().next().value!);
+  const same = [...cache.keys()].filter(q => q.endsWith('@' + scale)), max = scale > 0.8 ? 5 : keep; if (same.length > max) cache.delete(same[0]);
   return a;
 }
 
