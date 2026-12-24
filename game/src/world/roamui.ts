@@ -10,6 +10,8 @@ export class RoamUI {
     $('#hud').replaceChildren(this.el); const w = $('#world'); w.addEventListener('pointerdown', this.down); w.addEventListener('pointermove', this.mv); addEventListener('pointerup', this.up); addEventListener('pointercancel', this.up); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); cancelAnimationFrame(this.raf); this.loop();
   }
   unmount() { cancelAnimationFrame(this.raf); const w = $('#world'); w.removeEventListener('pointerdown', this.down); w.removeEventListener('pointermove', this.mv); removeEventListener('pointerup', this.up); removeEventListener('pointercancel', this.up); removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); this.release(); this.keys.clear(); this.el.remove(); for (const l of this.labs.values()) l.remove(); this.labs.clear(); }
+  private wide = new Map<HTMLElement, number>(); /** Half a label's width, measured once: reading it every frame forces a layout each time. */
+  private half(l: HTMLElement) { let w = this.wide.get(l); if (!w) { w = l.offsetWidth / 2 + 4; if (l.offsetWidth) this.wide.set(l, w); } return w; }
   private get R() { return parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.1; }
   private release() { this.d = undefined; this.r.move.set(0, 0); $('.joy', this.el).classList.remove('on'); }
   private down = (e: PointerEvent) => { if (this.d || this.r.locked) return; this.d = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), joy: false }; };
@@ -28,12 +30,12 @@ export class RoamUI {
   private ku = (e: KeyboardEvent) => { this.keys.delete(e.code); this.kmove(); };
   private kmove() { const k = (...c: string[]) => c.some(x => this.keys.has(x)) ? 1 : 0; this.r.move.set(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp')); }
   private loop = () => {
-    this.raf = requestAnimationFrame(this.loop); const r = this.r, P = r.player?.p; if (!P || r.stage.view !== r) return; this.near = undefined; let bd = 3;
+    this.raf = requestAnimationFrame(this.loop); const r = this.r, P = r.player?.p; if (!P || r.stage.view !== r || r.stage.cover()) return; this.near = undefined; let bd = 3;
     for (const [s, l] of this.labs) if (!r.spots.includes(s)) { l.remove(); this.labs.delete(s); }
     for (const s of r.spots) {
       if (!s.label) continue; let l = this.labs.get(s); if (!l) { l = el(`<button class="lab"></button>`); tap(l, () => { if (!r.locked) r.goTo(s); }, null); this.labs.set(s, l); this.el.prepend(l); }
-      const html = `${s.icon ? icon(s.icon) : ''}${esc(s.label)}`; if (l.dataset.h !== html) { l.dataset.h = html; l.innerHTML = html; } const d = Math.hypot(s.x - P.x, s.z - P.z), p = r.stage.project(new THREE.Vector3(s.x, (s.h ?? 1.9) + 0.35, s.z)), far = d > (s.far ?? 6.5) || r.locked || !p.vis;
-      l.classList.toggle('far', far); l.classList.toggle('hot', !!s.hot); l.classList.toggle('dk', s.tone === 'dk'); if (!far) { const w = r.stage.w, hw = l.offsetWidth / 2 + 4; l.style.transform = `translate(${Math.max(hw, Math.min(w - hw, p.x)).toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; if (d < bd) { bd = d; this.near = s; } }
+      const html = `${s.icon ? icon(s.icon) : ''}${esc(s.label)}`; if (l.dataset.h !== html) { l.dataset.h = html; l.innerHTML = html; this.wide.delete(l); } const d = Math.hypot(s.x - P.x, s.z - P.z), p = r.stage.project(new THREE.Vector3(s.x, (s.h ?? 1.9) + 0.35, s.z)), far = d > (s.far ?? 6.5) || r.locked || !p.vis;
+      l.classList.toggle('far', far); l.classList.toggle('hot', !!s.hot); l.classList.toggle('dk', s.tone === 'dk'); if (!far) { const w = r.stage.w, hw = this.half(l); l.style.transform = `translate(${Math.max(hw, Math.min(w - hw, p.x)).toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; if (d < bd) { bd = d; this.near = s; } }
     }
   };
 }

@@ -15,7 +15,7 @@ export async function talk(sc: Pick<Scene, 'lines' | 'bg'> & { title?: string },
   const s = screen(`${o.world ? '<div class="veil" style="z-index:0;background:linear-gradient(transparent 20%,#120d14d0 75%)"></div>' : `<div class="bg ${sc.bg}">${astrolabe()}</div>`}
     ${sc.title ? `<div class="ttl">${ransom(sc.title, { cls: 'pop', bare: 0 })}</div>` : ''}<div class="who L none"></div><div class="who R none"></div>
     <div class="box"><div class="s1"></div><div class="s2"></div><div class="s3"></div><div class="nm"></div><div class="tx"></div><i class="nx"></i></div>
-    <div class="opt"><button class="btn ink log">Log</button><button class="btn red skip">Skip</button></div>`, 'dlg', { back: () => { skip = true; adv?.(); } });
+    <div class="opt"><button class="btn ink log">Log</button><button class="btn red skip">Skip</button></div>`, o.world ? 'dlg' : 'dlg full', { back: () => { skip = true; adv?.(); } });
   s.el.querySelector('.back')?.remove();
   const L = $('.who.L', s.el), R = $('.who.R', s.el), pl = new Portrait(), pr = new Portrait(); for (const [h, p] of [[L, pl], [R, pr]] as const) { p.cv.style.cssText = 'width:100%;height:100%'; h.append(p.cv); }
   const nm = $('.nm', s.el), tx = $('.tx', s.el), nx = $('.nx', s.el); let skip = false, adv: (() => void) | undefined, idL = '', idR = ''; const seen: Line[] = [];
