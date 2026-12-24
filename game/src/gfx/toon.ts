@@ -10,22 +10,32 @@ export const NOISE = `float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=p.x*(p.
 /** World ink: hard light, true cast shadows, lamps in posterised pools, hatching where the light fails. */
 export const toonMat = () => new THREE.ShaderMaterial({
   uniforms: { ...U, sheet: { value: sheet() } },
-  vertexShader: `attribute vec4 tint; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform float time; uniform mat4 shM;
-    void main(){ vC=tint; vUv=uv; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); w.x+=tint.a*sin(time*1.7+w.z*1.3+w.y)*.16; w.z+=tint.a*cos(time*1.3+w.x)*.1; vW=w.xyz; vS=shM*vec4(w.xyz+vN*.03,1.); gl_Position=projectionMatrix*viewMatrix*w; }`,
+  vertexShader: `#ifdef USE_INSTANCING
+#define IM instanceMatrix
+#else
+#define IM mat4(1.)
+#endif
+attribute vec4 tint; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform float time; uniform mat4 shM;
+    void main(){ vC=tint; vUv=uv; vN=normalize(mat3(modelMatrix*IM)*normal); vec4 w=modelMatrix*IM*vec4(position,1.); w.x+=tint.a*sin(time*1.7+w.z*1.3+w.y)*.16; w.z+=tint.a*cos(time*1.3+w.x)*.1; vW=w.xyz; vS=shM*vec4(w.xyz+vN*.03,1.); gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `precision highp float; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform sampler2D sheet,shT; uniform vec3 lDir,fog,shade,hero,wKey,wAmb,stainC; uniform vec2 fogR; uniform float dot,shOn,stain,time; uniform vec4 lamps[8]; uniform vec3 lampC[8]; ${NOISE}
     float shad(){ if(shOn<.5) return 1.; vec3 q=vS.xyz/vS.w*.5+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.) return 1.; float s=0.; vec2 t=vec2(1./float(textureSize(shT,0).x)); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5)*t; s+=step(q.z-.002,texture2D(shT,q.xy+o).r); } return smoothstep(.2,.8,s*.25); }
-    void main(){ vec3 N=normalize(vN); vec3 b=vC.rgb*texture2D(sheet,vUv).rgb; vec2 g=N.y>.5?vW.xz:vec2(vW.x+vW.z,vW.y); float n=fbm(g*.55+3.); b*=.72+.5*n;
+    void main(){ vec3 N=normalize(vN); vec3 b=vC.rgb*texture2D(sheet,vUv).rgb,b0=b; vec2 g=N.y>.5?vW.xz:vec2(vW.x+vW.z,vW.y); float n=fbm(g*.55+3.); b*=.72+.5*n;
       if(stain>.01){ float q=fbm(g*.42+11.); float e=smoothstep(.0,.012,q-(.72-stain*.2)); b=mix(b,stainC,e*(N.y>.5?.92:.6)); }
       if(abs(N.y)<.5) b*=mix(.42,1.,smoothstep(-.2,2.2,vW.y));
       float nl=N.x*lDir.x+N.y*lDir.y+N.z*lDir.z; float lit=smoothstep(.02,.05,nl)*shad(); vec3 o=mix(b*wAmb,b*wKey,lit);
       vec2 fc=gl_FragCoord.xy/dot; vec2 hq=fract(vec2(fc.x+fc.y,fc.x-fc.y)*.7071)-.5; float ht=length(hq)*1.3; vec3 L=vec3(0.); float best=0.;
       for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-vW; float r=length(d)/lamps[i].w; if(r<1.){ float f=(1.-r)*(1.-r)*(.35+.9*max(0.,(N.x*d.x+N.y*d.y+N.z*d.z)/length(d))); f=(floor(f*5.+ht*.55)+.0)/5.; L+=lampC[i]*f; best=max(best,f); } }
       o+=b*L*1.9; float dk=1.-lit*.75-min(1.,best*2.4); float hl=abs(fract((fc.x*1.9+fc.y*1.9)*.23)-.5)*2.; o=mix(o,o*.42,step(hl,dk*.55-.12)*(1.-lit));
-      float h=length(vW.xz-hero.xz); float f=smoothstep(fogR.x,fogR.y,h); f=max(f,smoothstep(-.3,-4.5,vW.y)*.9); o=mix(o,fog,f); gl_FragColor=vec4(o,1.); }`,
+      if(vC.r>.996) o=b0*(.93+.07*sin(time*9.+vW.x*7.)); float h=length(vW.xz-hero.xz); float f=smoothstep(fogR.x,fogR.y,h); f=max(f,smoothstep(-.3,-4.5,vW.y)*.9); o=mix(o,fog,f); gl_FragColor=vec4(o,1.); }`,
 });
 let mat: THREE.ShaderMaterial | undefined; const theToon = () => (mat ??= toonMat());
 const hullMat = new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide,
-  vertexShader: `attribute float wind; varying vec3 vW; uniform float time; void main(){ vec4 w=modelMatrix*vec4(position,1.); w.x+=wind*sin(time*1.7+w.z*1.3+w.y)*.16; w.z+=wind*cos(time*1.3+w.x)*.1; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  vertexShader: `#ifdef USE_INSTANCING
+#define IM instanceMatrix
+#else
+#define IM mat4(1.)
+#endif
+attribute float wind; varying vec3 vW; uniform float time; void main(){ vec4 w=modelMatrix*IM*vec4(position,1.); w.x+=wind*sin(time*1.7+w.z*1.3+w.y)*.16; w.z+=wind*cos(time*1.3+w.x)*.1; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `varying vec3 vW; uniform vec3 fog,hero; uniform vec2 fogR; void main(){ float h=length(vW.xz-hero.xz); float f=max(smoothstep(fogR.x,fogR.y,h)*.95,smoothstep(-.3,-4.5,vW.y)*.85); gl_FragColor=vec4(mix(vec3(.03,.02,.045),fog,f),1.); }` });
 /** Up to eight lamps per place: [x, y, z, radius, colour]. */
 export function lampsAt(l: readonly (readonly [number, number, number, number, string])[]) { const P = U.lamps.value as THREE.Vector4[], C = U.lampC.value as THREE.Color[]; for (let i = 0; i < 8; i++) { const q = l[i]; if (q) { P[i].set(q[0], q[1], q[2], q[3]); C[i].set(q[4]); } else { P[i].set(0, -99, 0, 0.01); C[i].set(0, 0, 0); } } }
@@ -152,4 +162,11 @@ export function engravedSky(o: { ink: string; pale: string; moon: string; dir?: 
       if(r<1.06){ float edge=step(1.,r); vec3 f=c*(.86+.14*step(.5,fract(r*9.))); float an=atan(q.x,q.y); float tk=step(.8,r)*step(r,.93)*step(abs(fract(an/6.2832*12.+.5)-.5),.05); f=mix(f,a,tk); f=mix(f,a,hand(q,1.632,.5,.075)); f=mix(f,a,hand(q,.733,.78,.05)); f=mix(f,a,step(r,.07)); f=mix(f,a,smoothstep(.3,.95,fbm(q*2.3+4.))*.35); o=mix(f,a,edge); }
       o=mix(o,fog,smoothstep(.16,-.06,el)); gl_FragColor=vec4(o,1.); }` }));
   m.renderOrder = -20; m.frustumCulled = false; return m;
+}
+
+/** The same prop many times over: one draw call, each copy placed by `fn`. */
+export class Swarm {
+  group = new THREE.Group(); private ms: THREE.InstancedMesh[] = []; private o = new THREE.Object3D();
+  constructor(k: Kit, public n: number, shadow = false) { for (const c of k.build().children as THREE.Mesh[]) { const m = new THREE.InstancedMesh(c.geometry, c.material, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (shadow) m.layers.enable(1); this.ms.push(m); this.group.add(m); } }
+  each(fn: (i: number, o: THREE.Object3D) => void) { for (let i = 0; i < this.n; i++) { this.o.position.set(0, 0, 0); this.o.rotation.set(0, 0, 0); this.o.scale.setScalar(1); fn(i, this.o); this.o.updateMatrix(); for (const m of this.ms) m.setMatrixAt(i, this.o.matrix); } for (const m of this.ms) m.instanceMatrix.needsUpdate = true; }
 }

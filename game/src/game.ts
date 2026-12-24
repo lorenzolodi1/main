@@ -30,7 +30,7 @@ const join = (id: string) => { const s = save(); s.chars[id] ??= { lvl: 1, dupes
 
 export async function boot(st: Stage) {
   stage = st; const q = new URLSearchParams(location.search);
-  on('quest', x => toast(`${icon('quest')} ${esc(x.text)}: fatto`, 'gold')); on('skin', () => { stale = true; }); on('team', () => { stale = true; });
+  on('quest', x => toast(`${icon('quest')} ${esc(x.text)}: done`, 'gold')); on('skin', () => { stale = true; }); on('team', () => { stale = true; });
   if (import.meta.env.DEV && q.has('dev')) { const s = save(); for (const c of Object.keys(CHAR)) s.chars[c] ??= { lvl: 5, dupes: 1 }; s.team = (q.get('team') ?? 'rigo,alda,bodo').split(','); s.step = q.get('step') ?? 'free'; s.cur = { piombini: 9999, pigmento: 9999, carta: 9999, bozze: 99 }; s.tuto = ['roam']; s.login = { day: today(), n: 3 }; }
   $('#boot').remove(); native('ready');
   if (q.get('dlg')) await scene(q.get('dlg')!);
@@ -39,7 +39,7 @@ export async function boot(st: Stage) {
   if (save().step === 'start') await prologue(); await toHub('Galley Alley'); if (q.get('open')) menu(q.get('open')!);
 }
 async function title() {
-  const T = save().team, s = screen(`${astrolabe()}<div class="slab2"></div><div class="slab"></div><div class="logo">${ransom('Errata', { cls: 'pop', bare: 0 })}</div><div class="sub">There is never a body. There was never anyone.</div><div class="go">${ransom('Tap', { bare: 1 })}</div><div class="ver">${esc(window.__ERRATA_BOOT__?.build ?? 'web')} · giorno ${gameDay() + 1}</div>`, 'title dots', { back: false });
+  const T = save().team, s = screen(`${astrolabe()}<div class="slab2"></div><div class="slab"></div><div class="logo">${ransom('Errata', { cls: 'pop', bare: 0 })}</div><div class="sub">There is never a body. There was never anyone.</div><div class="go">${ransom('Tap', { bare: 1 })}</div><div class="ver">${esc(window.__ERRATA_BOOT__?.build ?? 'web')} · day ${gameDay() + 1}</div>`, 'title dots', { back: false });
   const p = new Portrait('bust', 'hero'); s.el.querySelector('.slab')!.after(p.cv); void p.set(T[0], { expr: 'smirk' }); await new Promise<void>(r => s.el.addEventListener('click', () => r(), { once: true })); music('title'); sfx('enter'); volumes(); p.setExpr('shout'); await wait(380); p.stop(); s.close();
 }
 // ------------------------------------------------ prologo: si combatte entro il primo minuto
@@ -79,7 +79,7 @@ async function small(who: string, t: string, choices?: string[]) { const h = hub
 async function afterPull() { setStep('brief'); await small('caslon', 'There. Somewhere behind you, someone has just started breathing again. Do not ask them what they saw. Go to Alda. She has read the first page.'); }
 async function meet(id: string) {
   const S = save(), h = hub!; if (h.locked) return; h.locked = true; const full = async (sc: string) => { await scene(sc); if (!S.seen.includes(sc)) S.seen.push(sc); h.locked = false; };
-  if (id === 'bodo' && S.step === 'meet_bodo') { await full('hub1'); join('bodo'); setStep('meet_caslon'); toast(`${icon('star')} Bodo si unisce alla squadra`, 'gold'); sfx('r4'); return; }
+  if (id === 'bodo' && S.step === 'meet_bodo') { await full('hub1'); join('bodo'); setStep('meet_caslon'); toast(`${icon('star')} Bodo joins the party`, 'gold'); sfx('r4'); return; }
   if (id === 'caslon' && S.step === 'meet_caslon') { await full('caslon1'); setStep('first_pull'); return; }
   if (id === 'alda' && S.step === 'brief') { await full('missione1'); setStep('run1'); return; }
   if (id === 'alda' && S.step === 'debrief') { await full('ritorno1'); setStep('boss'); return; }

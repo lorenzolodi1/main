@@ -8,6 +8,8 @@ import { arena, lampsAt, mood, type Lamp, type Theme } from '../world/set';
 import { aura } from '../world/roam';
 import { inkColor } from '../art/cosmetics';
 import { clipOf } from '../chara/anim';
+import { FILMS } from './ult';
+import { prepare, project as roll } from './film';
 import { Battle, type Ev, type Setup, type Unit } from './sim';
 import { ELEMENTS, moveDesc, type Element } from '../data/characters';
 import { $, $$, astrolabe, el, elIcon, esc, icon, ransom, tap, wait } from '../ui/dom';
@@ -18,8 +20,8 @@ import { commit, save } from '../core/save';
 import { secure } from '../core/rng';
 
 const V = THREE.Vector3, rnd = (a = 1) => (Math.random() - 0.5) * a;
-const ALLY: [number, number][][] = [[], [[-0.9, 2.0]], [[-1.4, 1.7], [0.35, 2.7]], [[-1.8, 1.5], [-0.45, 2.7], [1.0, 3.5]]];
-const FOE: [number, number][][] = [[], [[0.75, -2.3]], [[-0.4, -2.7], [1.6, -1.7]], [[-0.95, -3.2], [0.55, -2.2], [1.95, -1.3]], [[-1.4, -3.8], [-0.2, -2.9], [0.95, -2.0], [2.1, -1.2]]];
+const ALLY: [number, number][][] = [[], [[-0.8, 1.6]], [[-1.2, 1.4], [0.35, 2.3]], [[-1.55, 1.2], [-0.35, 2.15], [0.95, 2.8]]];
+const FOE: [number, number][][] = [[], [[0.6, -1.9]], [[-0.55, -2.2], [1.35, -1.4]], [[-1.35, -2.5], [0.35, -1.9], [1.95, -1.3]], [[-1.9, -2.7], [-0.55, -2.3], [0.8, -1.8], [2.15, -1.3]]];
 const FH: Record<string, number> = { capolettera: 2.7, legame: 2.35, minio: 4.3 };
 const ELFX: Record<Element, FxKind> = { cinabro: 'drop', cobalto: 'shard', zolfo: 'line', verderame: 'page', porpora: 'glyph', biacca: 'cross', nerofumo: 'splat' };
 interface Vu { u: Unit; a: Actor; home: THREE.Vector3; h: number; bar?: HTMLElement; col: string; aura?: number }
@@ -36,28 +38,29 @@ export class BattleView implements View {
   }
   async load() {
     const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1);
-    const mk = async (u: Unit, i: number, pos: [number, number][]) => { const a = await Actor.make(u.id, { base: u.side ? 'mob' : 'idle', h: FH[u.id] }), h = a.h, p = pos[i] ?? pos[pos.length - 1]; if (!u.side) a.mood = 'angry'; const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); a.facing(u.side ? -0.35 : 2.25, true); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura')?.seed }); };
+    const mk = async (u: Unit, i: number, pos: [number, number][]) => { const a = await Actor.make(u.id, { base: u.side ? 'mob' : 'idle', h: FH[u.id] }), h = a.h, p = pos[i] ?? pos[pos.length - 1]; if (!u.side) { a.mood = 'angry'; } a.trailCol = u.side ? '#d81f26' : ELEMENTS[u.el].fx; a.addTrail(this.scene); const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); a.facing(u.side ? -0.35 : 2.25, true); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura')?.seed }); };
     await Promise.all([...T.map((u, i) => mk(u, i, ALLY[T.length])), ...F.map((u, i) => mk(u, i, FOE[Math.min(4, F.length)]))]);
     this.target = F[0].uid; this.ally = T[0].uid; this.bossId = F.find(f => f.en?.boss)?.uid; this.wide(); this.cp.copy(this.tp).add(new V(3, 6, 5)); this.ct.copy(this.tt);
   }
+  private light() { mood(this.theme); lampsAt(this.scene.userData.lamps as Lamp[]); U.fogR.value.set(this.theme.fog[0] + 2, this.theme.fog[1] + 6); }
   // ------------------------------------------------ camera
   private get tall() { return Math.max(0, 0.56 - this.cam.aspect) * 9; }
   private cset(p: [number, number, number], t: [number, number, number], rate = 5) { this.tp.set(...p); this.tt.set(...t); const d = this.tp.clone().sub(this.tt).multiplyScalar(this.tall * 0.08); this.tp.add(d); this.rate = rate; }
-  wide(rate = 4) { this.bossId ? this.cset([-2.1, 4.6, 12.6], [0.35, 1.0, -1.2], rate) : this.cset([-2.1, 4.9, 11.2], [0.3, 0.35, -0.6], rate); }
-  private onAlly(w: Vu) { const b = !!this.bossId; this.cset([w.home.x * 0.55 - 1.7, b ? 3.8 : 4.0, w.home.z * 0.35 + 9.4 + (b ? 1.4 : 0)], [w.home.x * 0.2 + 0.35, b ? 1.15 : 0.5, -0.8], 5); }
-  private between(a: Vu, b: Vu, k = 1) { const m = a.home.clone().lerp(b.home, 0.8); this.cset([m.x - 2.2 * k, 2.7 * k, m.z + 7.4 * k], [b.home.x - 0.5, b.h > 3 ? 1.3 : 0.75, b.home.z], 8); }
+  wide(rate = 4) { this.bossId ? this.cset([-1.9, 3.1, 10.8], [0.25, 1.05, -1.2], rate) : this.cset([-1.7, 3.5, 9.4], [0.15, 0.35, -0.7], rate); }
+  private onAlly(w: Vu) { const b = !!this.bossId; this.cset([w.home.x * 0.6 - 1.55, b ? 2.5 : 2.7, w.home.z * 0.5 + 7.0 + (b ? 1.6 : 0)], [w.home.x * 0.28 + 0.3, b ? 1.2 : 0.55, -0.8], 5); }
+  private between(a: Vu, b: Vu, k = 1) { void a; const s = b.home.x > 1 ? 1 : -1; this.cset([b.home.x - 0.55 + s * 1.7 * k, 1.5 * k, b.home.z + 5.4 * k], [b.home.x - 0.5, b.h > 3 ? 1.35 : 0.62, b.home.z], 9); }
   update(dt: number) {
     const q = 1 - Math.exp(-this.rate * dt); this.cp.lerp(this.tp, q); this.ct.lerp(this.tt, q); this.shake = Math.max(0, this.shake - dt * 3.2); this.drift += dt; const s = save().set.calm ? 0 : this.shake * 0.35, w = Math.sin(this.drift * 0.5) * 0.12;
     this.cam.position.set(this.cp.x + w + rnd(s), this.cp.y + rnd(s), this.cp.z); this.cam.lookAt(this.ct.x + rnd(s * 0.4), this.ct.y, this.ct.z); this.cam.updateMatrixWorld(); U.hero.value.copy(this.v.get(this.ally)?.a.p ?? this.ct);
     for (const x of this.v.values()) { const al = x.a.u.alpha; al.value += ((this.solo && !this.solo.has(x.u.uid) && x.u.side === 0 ? 0 : 1) - al.value) * (1 - Math.exp(-14 * dt)); x.a.group.visible = al.value > 0.4 && (x.a.u.gone.value as number) < 1; x.a.update(dt); if (x.aura !== undefined && !x.u.dead && Math.random() < dt * 5) aura(this.fx, x.a.p, x.aura); if (x.u.frozen && Math.random() < dt * 6) this.fx.add('shard', x.a.p.clone().add(new V(rnd(1.2), Math.random() * x.h, 0.2)), '#8fb6ff', { s0: 0.4, s1: 0.1, d: 0.6 }); for (const b of x.u.buffs) if (b.k === 'dot' && Math.random() < dt * 4) this.fx.add(ELFX[b.el ?? 'nerofumo'], x.a.p.clone().add(new V(rnd(1), Math.random() * x.h, 0.2)), ELEMENTS[b.el ?? 'nerofumo'].fx, { s0: 0.1, s1: 0.3, d: 0.7, v: [0, 1, 0] }); }
     this.fx.update(dt, this.cam); if ((this.hudT += dt) > 0) { this.hudT = 0; this.place(); }
   }
-  focus(): [THREE.Vector3, number] { return [this.fc.set(0.1, 0.8, -0.2), 5.6]; } private fc = new V();
+  focus(): [THREE.Vector3, number] { return [this.fc.set(0.1, 0.8, -0.2), 5.6]; } private fc = new V(); private tv = new V();
   dispose() { for (const x of this.v.values()) x.a.dispose(); this.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose?.()); }
   // ------------------------------------------------ interfaccia
   private build() {
     const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1), boss = F.find(f => f.en?.boss);
-    this.ui.innerHTML = `<div class="order"></div><div class="sys"><button class="au">AUTO</button><button class="x2">×1</button><button class="pa" aria-label="Pausa">❚❚</button></div>
+    this.ui.innerHTML = `<div class="order"></div><div class="sys"><button class="au">AUTO</button><button class="x2">×1</button><button class="pa" aria-label="Pause">❚❚</button></div>
       ${boss ? `<div class="boss" data-u="${boss.uid}"><b>${esc(boss.name)}</b><div class="bar"><i></i><u></u></div><div class="bar tg"><u></u></div></div>` : ''}<div class="ret"><svg viewBox="0 0 100 100" fill="none" stroke="#120d14" stroke-width="12"><path id="rp" d="M50 4L62 22H38ZM96 50L78 62V38ZM50 96L38 78H62ZM4 50L22 38V62Z" fill="#e5342b" stroke-width="7" paint-order="stroke"/><circle cx="50" cy="50" r="33" stroke-width="7"/><circle cx="50" cy="50" r="33" stroke="#f4ead6" stroke-width="3" stroke-dasharray="14 9"/></svg></div>
       <div class="sp"></div><div class="hint"><span></span></div><div class="acts hid"><button class="mv" data-k="basic"></button><button class="mv" data-k="skill"></button></div>
       <div class="cards">${T.map(u => `<button class="card" data-u="${u.uid}" aria-label="${u.name}"><div class="f"></div><div class="p"></div><div class="en"></div><div class="st"></div><span class="n"></span><div class="hp"><i></i><u></u><s></s></div><div class="ut">SIGN</div></button>`).join('')}</div>`;
@@ -75,8 +78,8 @@ export class BattleView implements View {
     s.el.querySelector('.back')?.remove(); const off = () => { this.paused = false; this.stage.paused = false; s.close(); }; tap(s.el.querySelector('.a'), off); tap(s.el.querySelector('.b'), () => { off(); this.quit = true; this.act?.({ kind: 'basic' }); });
   }
   private place() {
-    for (const x of this.v.values()) if (x.bar) { const p = this.stage.project(x.a.p.clone().add(new V(0, x.h + (x.u.en?.boss ? 0.1 : 0.28), 0))); x.bar.style.transform = `translate(${p.x.toFixed(1)}px,${x.u.en?.boss ? `max(${p.y.toFixed(1)}px,calc(var(--st) + 3.3rem))` : p.y.toFixed(1) + 'px'}) translateY(-100%)`; }
-    const t = this.v.get(this.target), r = $('.ret', this.ui); if (t && r) { const p = this.stage.project(t.a.p.clone().add(new V(0, t.h * 0.5, 0))); r.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; r.style.opacity = this.act && !t.u.dead && this.wantsFoe() ? '1' : '0'; }
+    for (const x of this.v.values()) if (x.bar) { const p = this.stage.project(x.a.bone('C_Head', this.tv).setY(x.a.p.y + x.h + (x.u.en?.boss ? 0.1 : 0.22))); x.bar.style.transform = `translate(${p.x.toFixed(1)}px,${x.u.en?.boss ? `max(${p.y.toFixed(1)}px,calc(var(--st) + 3.3rem))` : p.y.toFixed(1) + 'px'}) translateY(-100%)`; }
+    const t = this.v.get(this.target), r = $('.ret', this.ui); if (t && r) { const p = this.stage.project(t.a.bone('C_Chest', this.tv)); r.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; r.style.opacity = this.act && !t.u.dead && this.wantsFoe() ? '1' : '0'; }
   }
   private wantsFoe() { const u = this.sim.active; return !!u && ['foe', 'blast', 'foes'].includes(u.ch?.[this.pick].target ?? ''); }
   /** Porta l'HUD allo stato della simulazione. */
@@ -108,14 +111,14 @@ export class BattleView implements View {
   private onUp = (e: PointerEvent) => {
     const s = this.swipe; this.swipe = undefined; if (!s || !this.act) return; const dx = e.clientX - s.x, dy = e.clientY - s.y, f = this.sim.foes().sort((a, b) => this.v.get(a.uid)!.home.x - this.v.get(b.uid)!.home.x);
     if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) { const i = f.findIndex(u => u.uid === this.target); this.aim(f[(i + (dx > 0 ? 1 : -1) + f.length) % f.length].uid); return; }
-    const b = this.stage.canvas.getBoundingClientRect(); let best = '', bd = 80; for (const u of f) { const x = this.v.get(u.uid)!, p = this.stage.project(x.a.p.clone().add(new V(0, x.h * 0.5, 0))), d = Math.hypot(e.clientX - b.left - p.x, e.clientY - b.top - p.y); if (d < bd) { bd = d; best = u.uid; } } if (best) { if (best === this.target) this.foeInfo(best); else this.aim(best); }
+    const b = this.stage.canvas.getBoundingClientRect(); let best = '', bd = 80; for (const u of f) { const x = this.v.get(u.uid)!, p = this.stage.project(x.a.bone('C_Chest', this.tv)), d = Math.hypot(e.clientX - b.left - p.x, e.clientY - b.top - p.y); if (d < bd) { bd = d; best = u.uid; } } if (best) { if (best === this.target) this.foeInfo(best); else this.aim(best); }
   };
   private aim(uid: string) { this.target = uid; sfx('tap'); buzz(); const r = $('.ret svg', this.ui); r.animate([{ scale: 2 }, { scale: 1 }], { duration: 200 }); }
-  private foeInfo(uid: string) { const u = this.sim.get(uid), d = u.en!; this.stage.paused = true; const s = sheet(this.ui, `<h2>${esc(d.name)} <span class="tag red">Lv. ${u.lvl}</span></h2><p class="el">${esc(d.lore)}</p><p>Debole a ${d.weak.map(w => `${elIcon(w)} ${ELEMENTS[w].name}`).join(' &nbsp; ')}</p><p>PV ${Math.ceil(u.hp)} / ${u.maxHp} · Tenacia ${Math.ceil(u.tough)} / ${u.maxTough}</p>`); const iv = setInterval(() => { if (!s.el.isConnected) { clearInterval(iv); this.stage.paused = this.paused; } }, 100); tap(s.el, () => s.close()); }
+  private foeInfo(uid: string) { const u = this.sim.get(uid), d = u.en!; this.stage.paused = true; const s = sheet(this.ui, `<h2>${esc(d.name)} <span class="tag red">Lv. ${u.lvl}</span></h2><p class="el">${esc(d.lore)}</p><p>Weak to ${d.weak.map(w => `${elIcon(w)} ${ELEMENTS[w].name}`).join(' &nbsp; ')}</p><p>HP ${Math.ceil(u.hp)} / ${u.maxHp} · Toughness ${Math.ceil(u.tough)} / ${u.maxTough}</p>`); const iv = setInterval(() => { if (!s.el.isConnected) { clearInterval(iv); this.stage.paused = this.paused; } }, 100); tap(s.el, () => s.close()); }
   // ------------------------------------------------ ciclo
   private ms = (n: number) => new Promise<void>(r => { let left = n; let t0 = performance.now(); const f = (t: number) => { const d = Math.min(60, t - t0); t0 = t; if (!this.stage.paused) left -= d * this.stage.timeScale; left <= 0 ? r() : requestAnimationFrame(f); }; requestAnimationFrame(f); });
   async start(): Promise<Result> {
-    this.stage.set(this, true); mood(this.theme); lampsAt(this.scene.userData.lamps as Lamp[]); U.fogR.value.set(this.theme.fog[0] + 2, this.theme.fog[1] + 6); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
+    this.stage.set(this, true); this.light(); this.build(); music(this.o.boss ? 'boss' : 'battle'); const w = $('#world'); w.addEventListener('pointerdown', this.onDown); w.addEventListener('pointerup', this.onUp);
     for (const x of this.v.values()) { const d = x.u.side ? 1 : -1; x.a.p.x += d * 5; x.a.anim.play(x.u.side ? 'mobAtk' : 'dash'); void this.glide(x, x.home, 260); }
     this.big(this.set.ambush ? 'Ambush' : this.set.ambushed ? 'Ambushed' : this.o.boss ? 'First Reader' : 'Braced'); sfx('enter'); await this.ms(850);
     const S = this.sim; let guard = 0;
@@ -141,7 +144,7 @@ export class BattleView implements View {
   private hintOn(v: boolean) { $('.hint', this.ui).style.opacity = v ? '1' : '0'; }
   private tutorial(u: Unit) { const n = this.sim.stats.turns; const s = u.energy >= u.maxEnergy ? 'The portrait is burning. Tap it, then sign across the screen.' : n < 3 ? 'Tap the lit key to strike. The other spends a Signature Point and cuts deeper.' : 'The marks above an enemy are its weaknesses. Empty the white bar to break it.'; this.lesson(s); }
   private lesson(t: string) { $('.les', this.ui)?.remove(); if (t) this.ui.append(el(`<div class="les" style="position:absolute;left:2rem;right:.4rem;top:calc(var(--st) + 1.7rem);pointer-events:none"><div class="row" style="font-size:.42rem">${t}</div></div>`)); }
-  private async doUlts() { while (this.ultQ.length && !this.sim.over) { const id = this.ultQ.shift()!, u = this.sim.get(id); if (u.dead || u.energy < u.maxEnergy) continue; if (this.sim.get(this.target).dead) this.target = this.sim.foes()[0]?.uid; const m = u.ch!.ult; await this.sign(u); const evs = this.sim.ult(id, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.sync(); this.order(); } }
+  private async doUlts() { while (this.ultQ.length && !this.sim.over) { const id = this.ultQ.shift()!, u = this.sim.get(id); if (u.dead || u.energy < u.maxEnergy) continue; if (this.sim.get(this.target).dead) this.target = this.sim.foes()[0]?.uid; const m = u.ch!.ult, top = $('#top'), film = save().set.calm ? undefined : FILMS[u.id], reel = film && prepare(u.id, film, top); await this.sign(u); if (reel) { this.ui.style.visibility = 'hidden'; await roll(this.stage, await reel, this, top); this.light(); this.ui.style.visibility = ''; } const evs = this.sim.ult(id, m.target === 'ally' ? this.ally : this.target); await this.play(evs); this.sync(); this.order(); } }
   /** La "Firma": cut-in a tutto schermo, il giocatore firma con uno swipe. */
   private async sign(u: Unit) {
     const c = u.ch!, E = ELEMENTS[u.el], skipIt = save().set.auto || save().set.calm; sfx('ult'); buzz('heavy'); this.stage.paused = true;
@@ -154,14 +157,14 @@ export class BattleView implements View {
   private glide(x: Vu, to: THREE.Vector3, ms: number) { const a = x.a.p.clone(); return new Promise<void>(r => { let t = 0; const f = () => { if (!this.stage.paused) t += 16.7 * this.stage.timeScale; const k = Math.min(1, t / ms), e = 1 - Math.pow(1 - k, 3); x.a.p.lerpVectors(a, to, e); x.a.p.y = Math.sin(k * Math.PI) * 0.35; k < 1 ? requestAnimationFrame(f) : (x.a.p.y = to.y, r()); }; f(); }); }
   private big(w: string) { this.ui.append(el(`<div class="bigw" style="font-size:${Math.min(1.9, 11.5 / w.length).toFixed(2)}rem">${ransom(w, { bare: 0 })}</div>`)); const e = this.ui.lastElementChild!; setTimeout(() => e.remove(), 960); }
   private call(name: string, foe: boolean) { $$('.call', this.ui).forEach(e => e.remove()); const e = el(`<div class="call ${foe ? 'f' : ''}"><div>${esc(name)}</div></div>`); this.ui.append(e); setTimeout(() => e.remove(), 1060); }
-  private num(x: Vu, t: string, cls = '', col = '') { const p = this.stage.project(x.a.p.clone().add(new V(rnd(0.9), x.h * (0.55 + Math.random() * 0.3), 0.4))), e = el(`<div class="dmg ${cls}" style="--x:${p.x.toFixed(0)}px;--y:${p.y.toFixed(0)}px;${col ? `color:${col}` : ''}">${t}</div>`); this.ui.append(e); setTimeout(() => e.remove(), 840); }
+  private num(x: Vu, t: string, cls = '', col = '') { const p = this.stage.project(x.a.bone('C_Head', this.tv).add(new V(rnd(0.7), 0.1 - Math.random() * 0.5, 0.4))), e = el(`<div class="dmg ${cls}" style="--x:${p.x.toFixed(0)}px;--y:${p.y.toFixed(0)}px;${col ? `color:${col}` : ''}">${t}</div>`); this.ui.append(e); setTimeout(() => e.remove(), 840); }
   private async play(evs: Ev[]) {
     let i = 0; while (i < evs.length) { const e = evs[i]; if (e.t === 'act') { let j = i + 1; while (j < evs.length && !['act', 'turn', 'end'].includes(evs[j].t)) j++; await this.action(e, evs.slice(i + 1, j)); i = j; } else { await this.one(e); i++; } }
     this.sync();
   }
   private async action(e: Extract<Ev, { t: 'act' }>, rest: Ev[]) {
     const a = this.v.get(e.u)!, u = a.u, foes = e.targets.map(t => this.v.get(t)!).filter(Boolean), main = foes[0], off = main && main.u.side !== u.side, ranged = e.anim === 'cast' || (e.all && e.kind === 'ult'), dir = u.side ? -1 : 1, clip = e.anim, C = clipOf(u.id, clip), D = C.dur * 1000, calm = save().set.calm;
-    if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
+    if (e.kind === 'ult') { /* the film already said it */ } else if (e.kind !== 'basic') this.call(e.move, u.side === 1); else sfx('turn');
     const big = e.kind === 'ult', self = !off; if (off && !u.side) this.solo = new Set([e.u]);
     if (self) { this.onAlly(a); } else if (e.all) { u.side ? this.wide(6) : this.cset([-2.6, 3.6, 8.6], [0.7, 0.8, -2], 7); } else u.side ? this.cset([main.home.x - 2.4, 3.2, main.home.z + 7], [main.home.x + 0.4, 0.9, main.home.z - 1.4], 7) : this.between(a, main, (big ? 0.9 : 1) * (main.h > 3 ? 1.95 : 1));
     if (off && !ranged) { const to = e.all ? new V(0.2 * dir, 0, u.side ? 0.6 : -0.9) : main.home.clone().add(new V(-dir * (1.15 + (main.h > 3 ? 0.7 : 0)), 0, 0.35 * dir)); if (!u.side) { a.a.anim.play('dash'); sfx('dash'); for (let k = 0; k < 5; k++) this.fx.add('line', a.a.p.clone().add(new V(rnd(), 0.4 + Math.random() * 1.4, 0.2)), k % 2 ? a.col : '#120d14', { s0: 1.8, s1: 0.3, d: 0.3, r: 0.5 }); } await this.glide(a, to, u.side ? 200 : 150); }
@@ -176,7 +179,7 @@ export class BattleView implements View {
     await this.ms(self ? 420 : big ? 420 : 240); if (off && !ranged && !u.dead) { await this.glide(a, a.home, 190); } else if (!u.dead) a.a.p.copy(a.home); this.solo = undefined; if (u.side || this.sim.active?.uid !== u.uid) this.wide(6);
   }
   private hit(x: Extract<Ev, { t: 'hit' }>, a: Vu, big: boolean, clip: string) {
-    const d = this.v.get(x.u)!, col = d.u.side ? a.col : '#e5342b', at = d.a.p.clone().add(new V(rnd(0.4), d.h * 0.5, 0.35)); d.a.flash('#ffffff', 1); if (!d.u.dead && d.a.anim.clip !== 'ko') d.a.anim.play(d.u.side ? 'mobHit' : 'hit');
+    const d = this.v.get(x.u)!, col = d.u.side ? a.col : '#e5342b', at = d.a.bone('C_Chest', new V()).add(new V(rnd(0.3), rnd(0.3), 0.3)); d.a.flash('#ffffff', 1); if (!d.u.dead && d.a.anim.clip !== 'ko') d.a.anim.play(d.u.side ? 'mobHit' : 'hit');
     this.fx.impact(at, col, (x.crit ? 1.35 : 1) * (big ? 1.3 : 0.95)); if (clip === 'slash' || clip === 'thrust') this.fx.slash(at, col, clip === 'thrust' ? 0.4 + rnd(0.5) : rnd(2.4), 2.4 + (big ? 1 : 0)); if (clip === 'smash') this.fx.add('ring', d.a.p.clone().setY(0.08), '#120d14', { s0: 0.6, s1: 4, d: 0.36, flat: true }); this.fx.spray(ELFX[x.el], at, col, 5, 4, { s0: 0.24 });
     this.shake = Math.max(this.shake, big ? 1 : x.crit ? 0.8 : 0.45); sfx(x.crit ? 'crit' : 'hit'); if (x.last) buzz(x.crit || big ? 'heavy' : 'medium'); this.num(d, x.dmg + (x.crit ? '!' : ''), x.crit ? 'cr' : x.weak || !d.u.side ? '' : 'sm', d.u.side ? (x.crit ? '#ffe14a' : x.weak ? '#fff' : '#cfc3cf') : '#ff8a7a'); this.syncOne(d, x.tough);
   }
@@ -199,7 +202,7 @@ export class BattleView implements View {
   }
 }
 const BN: Record<string, [string, string]> = { atk: ['Attack ↑', 'Attack ↓'], def: ['Defence ↑', 'Defence ↓'], spd: ['Speed ↑', 'Speed ↓'], crit: ['Critical ↑', 'Critical ↓'], dmg: ['Damage ↑', 'Damage ↓'], vuln: ['Exposed', 'Exposed'], dot: ['Damage over time', 'Damage over time'], advance: ['Your turn', ''], delay: ['', 'Delayed'], freeze: ['', 'Frozen'], taunt: ['Taunt', ''] };
-const SH: Record<string, string> = { atk: 'ATT', def: 'DIF', spd: 'VEL', crit: 'CRI', dmg: 'DAN', vuln: 'ESP', taunt: 'PRO', dot: 'DOT' };
+const SH: Record<string, string> = { atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRT', dmg: 'DMG', vuln: 'EXP', taunt: 'TNT', dot: 'DOT', freeze: 'FRZ' };
 const chips = (u: Unit) => { const m = new Map<string, number>(); for (const b of u.buffs) m.set(b.k, (m.get(b.k) ?? 0) + (b.k === 'vuln' || b.k === 'dot' ? -1 : b.v)); return [...m].slice(0, 3).map(([k, v]) => `<b class="${v < 0 ? 'd' : ''}">${SH[k] ?? k}${k === 'dot' || k === 'vuln' || k === 'taunt' ? '' : v > 0 ? '↑' : '↓'}</b>`).join(''); };
 /** Schermata di fine battaglia. */
 export async function results(win: boolean, o: { hero: string; title?: string; rows: [string, string, string][]; buttons?: string[] }): Promise<number> {
