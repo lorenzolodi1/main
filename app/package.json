@@ -1,0 +1,29 @@
+{
+  "name": "errata-app",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "game": "npm --prefix ../game run build && node -e \"require('fs').copyFileSync('../game/dist/index.html','assets/game.html')\"",
+    "apk": "npm run game && eas build -p android --profile preview --non-interactive",
+    "ota": "npm run game && eas update --branch preview --environment preview --non-interactive --message",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-asset": "~58.0.21",
+    "expo-build-properties": "~58.0.12",
+    "expo-file-system": "~58.0.18",
+    "expo-haptics": "~58.0.8",
+    "expo-keep-awake": "~58.0.4",
+    "expo-navigation-bar": "~58.0.4",
+    "expo-splash-screen": "~58.0.16",
+    "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.25",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": { "@types/react": "~19.3.0", "babel-preset-expo": "~58.0.0", "typescript": "~6.0.3" }
+}

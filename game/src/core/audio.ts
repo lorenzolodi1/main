@@ -13,7 +13,8 @@ export function unlock() {
   if (ac.state === 'suspended') void ac.resume();
 }
 export function volumes() { if (!ac) return; const s = save().set; mus.gain.setTargetAtTime(s.music * 0.5, ac.currentTime, 0.1); fxg.gain.setTargetAtTime(s.sfx * 0.7, ac.currentTime, 0.05); }
-document.addEventListener('visibilitychange', () => { if (ac) void (document.hidden ? ac.suspend() : ac.resume()); });
+export const setActive = (v: boolean) => { if (ac) void (v ? ac.resume() : ac.suspend()); };
+document.addEventListener('visibilitychange', () => setActive(!document.hidden));
 
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 function tone(c: Ctx, t: number, f: number, d: number, v: number, o: { type?: OscillatorType; to?: number; cut?: number; cutTo?: number; q?: number; a?: number; out?: AudioNode; wet?: number; det?: number } = {}) {

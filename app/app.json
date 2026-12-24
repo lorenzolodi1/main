@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "ERRATA",
+    "slug": "errata",
+    "owner": "lorenzoridos-team",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#120d14",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android"
+    ],
+    "runtimeVersion": "1",
+    "updates": {
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 4000,
+      "url": "https://u.expo.dev/bc38fa4f-ea5f-414f-8b02-520f74d85a8b"
+    },
+    "android": {
+      "package": "it.colophon.errata",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-fg.png",
+        "backgroundColor": "#e5342b",
+        "monochromeImage": "./assets/icon-mono.png"
+      },
+      "permissions": [
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "allowBackup": true
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "backgroundColor": "#120d14"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bc38fa4f-ea5f-414f-8b02-520f74d85a8b"
+      }
+    }
+  }
+}
