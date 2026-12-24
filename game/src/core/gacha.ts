@@ -29,7 +29,7 @@ export function grant(s: Save, p: Pull): Grant {
   const o = s.chars[p.id];
   if (!o) { s.chars[p.id] = { lvl: 1, dupes: 0, isNew: true }; return { ...p, isNew: true, dupe: 0 }; }
   if (o.dupes < 6) { o.dupes++; return { ...p, isNew: false, dupe: o.dupes }; }
-  s.cur.carta += GACHA.dupeCarta; s.cur.piombini += GACHA.dupeMaxPiombini; return { ...p, isNew: false, dupe: 7, bonus: `+${GACHA.dupeMaxPiombini} Piombini` };
+  s.cur.carta += GACHA.dupeCarta; s.cur.piombini += GACHA.dupeMaxPiombini; return { ...p, isNew: false, dupe: 7, bonus: `+${GACHA.dupeMaxPiombini} Sorts` };
 }
 export function pullSkin(s: Save, r: Rng): Skin {
   const k = GACHA.skin; s.skinPity++; const x = r();

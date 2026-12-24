@@ -3,12 +3,12 @@ import { hsl, light, line, mix, dark, INK } from './draw';
 import { buildFigure, type FigureDef, type Rig } from './figure';
 import { pick, rng, type Rng } from '../core/rng';
 import type { Skin } from '../core/save';
-export const RAR = [{ name: 'Comune', col: '#8f97a3' }, { name: 'Rara', col: '#2f8fe8' }, { name: 'Epica', col: '#a94be0' }, { name: 'Miniata', col: '#f0a51c' }] as const;
-const PAT = ['Tinta unita', 'Righe', 'Puntinato', 'Tratteggio', 'Tartan', 'Scacchi', 'Bozza', 'Fulmini', 'Stelle', 'Occhi', 'Foglia d\'oro', 'Glitch'] as const;
-const N1 = ['Notturno', 'Ribelle', 'Vesperale', 'Corsaro', 'Liturgico', 'Elettrico', 'Autunnale', 'Velenoso', 'Reale', 'Spettrale', 'Circense', 'Marziale', 'Botanico', 'Solare', 'Abissale', 'Teatrale'], N2 = ['di Quarta', 'in Folio', 'Fuori Registro', 'da Duello', 'del Lunedì', 'Senza Data', 'a Rovescio', 'in Corsivo', 'Clandestino', 'da Prima Pagina', 'Mal Rilegato', 'con Dedica'];
-export const AURAS = ['Lettere', 'Scintille', 'Pagine', 'Gocce', 'Anelli', 'Schegge'] as const;
+export const RAR = [{ name: 'Common', col: '#8f97a3' }, { name: 'Rare', col: '#2f8fe8' }, { name: 'Epic', col: '#a94be0' }, { name: 'Illuminated', col: '#f0a51c' }] as const;
+const PAT = ['Plain', 'Stripe', 'Halftone', 'Hatching', 'Tartan', 'Check', 'Proof', 'Lightning', 'Stars', 'Eyes', 'Gold leaf', 'Glitch'] as const;
+const N1 = ['Nocturne', 'Widow', 'Vesper', 'Gallows', 'Liturgy', 'Fever', 'Autumn', 'Nightshade', 'Regent', 'Spectre', 'Procession', 'Martial', 'Hemlock', 'Eclipse', 'Abyss', 'Requiem'], N2 = ['in Quarto', 'in Folio', 'Off Register', 'for a Duel', 'for a Monday', 'Undated', 'Reversed', 'in Italic', 'Unlicensed', 'Page One', 'Ill-Bound', 'with Dedication'];
+export const AURAS = ['Letters', 'Sparks', 'Pages', 'Drops', 'Rings', 'Shards'] as const;
 export interface Look { name: string; main: string; second: string; accent: string; pants: string; boots: string; hair?: string; pat: number; patName: string; rot: number; size: number; ed: number; edName: string }
-const edName = (e: number) => e < 0.07 ? 'Prima tiratura' : e < 0.25 ? 'Fresca di stampa' : e < 0.6 ? 'Edizione corrente' : e < 0.85 ? 'Vissuta' : 'Consumata';
+const edName = (e: number) => e < 0.07 ? 'First printing' : e < 0.25 ? 'Fresh' : e < 0.6 ? 'Standard edition' : e < 0.85 ? 'Worn' : 'Threadbare';
 export function look(s: Pick<Skin, 'seed' | 'rarity' | 'ed'>): Look {
   const r = rng(s.seed), h = r() * 360, sch = pick(r, [180, 150, 210, 30, 120, 90]), sat = 0.45 + r() * 0.4, dk = r() < 0.35, L = dk ? 0.2 + r() * 0.1 : 0.42 + r() * 0.18;
   const fade = (c: string) => mix(c, '#b5a99c', Math.max(0, s.ed - 0.35) * 0.55);
@@ -39,4 +39,4 @@ export function dress(def: FigureDef, s: Pick<Skin, 'seed' | 'rarity' | 'ed'>): 
 }
 export const inkColor = (seed: number) => { const r = rng(seed); return hsl(r() * 360, 0.85, 0.58); };
 export const auraKind = (seed: number) => AURAS[Math.floor(rng(seed)() * AURAS.length)];
-export function skinName(s: Skin): string { return s.slot === 'costume' ? look(s).name : s.slot === 'aura' ? `Aura: ${auraKind(s.seed)}` : `Inchiostro n. ${s.seed % 9973}`; }
+export function skinName(s: Skin): string { return s.slot === 'costume' ? look(s).name : s.slot === 'aura' ? `Aura: ${auraKind(s.seed)}` : `Ink No. ${s.seed % 9973}`; }

@@ -44,7 +44,7 @@ function Game() {
     if (m.type === 'save' && typeof m.data === 'string') writeSave(m.data);
     else if (m.type === 'ready') void SplashScreen.hideAsync();
     else if (m.type === 'haptic') void (m.data === 'success' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(m.data === 'heavy' ? Haptics.ImpactFeedbackStyle.Heavy : m.data === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)).catch(() => {});
-    else if (m.type === 'exit') { if (Date.now() - quit.current < 2200) BackHandler.exitApp(); else { quit.current = Date.now(); ToastAndroid.show('Premi ancora per uscire', ToastAndroid.SHORT); } }
+    else if (m.type === 'exit') { if (Date.now() - quit.current < 2200) BackHandler.exitApp(); else { quit.current = Date.now(); ToastAndroid.show('Press back again to leave', ToastAndroid.SHORT); } }
   };
   if (!html) return <View style={st.fill} />;
   return <WebView<{}> key={key} ref={web} style={st.fill} containerStyle={st.fill} originWhitelist={['*']} source={{ html, baseUrl: 'https://errata.invalid/' }}

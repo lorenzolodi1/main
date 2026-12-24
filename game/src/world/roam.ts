@@ -59,6 +59,6 @@ export class Roam implements View {
 }
 export function aura(fx: Fx, p: THREE.Vector3, seed: number) {
   const c = inkColor(seed), k = auraKind(seed), at = p.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, Math.random() * 1.5, (Math.random() - .5) * .3));
-  if (k === 'Lettere') fx.add('glyph', at, c, { s0: .1, s1: .42, d: .9, v: [0, 1, 0], vr: 2, r: Math.random() }); else if (k === 'Scintille') fx.add('cross', at, c, { s0: .5, s1: .05, d: .6, vr: 4 }); else if (k === 'Pagine') fx.add('page', at, c, { s0: .36, s1: .12, d: 1, v: [.6, .9, 0], vr: 4 });
-  else if (k === 'Gocce') fx.add('drop', at, c, { s0: .3, s1: .05, d: .7, g: -5 }); else if (k === 'Anelli') fx.add('ring', p.clone().setY(.08), c, { s0: .3, s1: 1.7, d: .8, flat: true }); else fx.add('shard', at, c, { s0: .46, s1: .1, d: .7, v: [0, 1.6, 0], r: Math.random() * 6 });
+  if (k === 'Letters') fx.add('glyph', at, c, { s0: .1, s1: .42, d: .9, v: [0, 1, 0], vr: 2, r: Math.random() }); else if (k === 'Sparks') fx.add('cross', at, c, { s0: .5, s1: .05, d: .6, vr: 4 }); else if (k === 'Pages') fx.add('page', at, c, { s0: .36, s1: .12, d: 1, v: [.6, .9, 0], vr: 4 });
+  else if (k === 'Drops') fx.add('drop', at, c, { s0: .3, s1: .05, d: .7, g: -5 }); else if (k === 'Rings') fx.add('ring', p.clone().setY(.08), c, { s0: .3, s1: 1.7, d: .8, flat: true }); else fx.add('shard', at, c, { s0: .46, s1: .1, d: .7, v: [0, 1.6, 0], r: Math.random() * 6 });
 }

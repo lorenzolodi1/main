@@ -62,7 +62,7 @@ export class Battle {
     for (const b of [...u.buffs]) if (b.k === 'dot' && !u.dead) { const d = Math.max(1, Math.round(b.v * (1 + (u.side === 1 ? this.g.dot ?? 0 : 0)))); this.ev.push({ t: 'dot', u: u.uid, dmg: d, el: b.el ?? 'nerofumo' }); this.lose(u, d); }
     if (u.dead) { this.finish(u); return this.out(); }
     if (u.broken) { u.broken = false; u.tough = u.maxTough; this.ev.push({ t: 'recover', u: u.uid }); }
-    if (u.frozen) { u.frozen = false; this.ev.push({ t: 'skip', u: u.uid, why: 'Congelato' }); this.finish(u); u.av *= 0.5; return this.out(); }
+    if (u.frozen) { u.frozen = false; this.ev.push({ t: 'skip', u: u.uid, why: 'Frozen' }); this.finish(u); u.av *= 0.5; return this.out(); }
     if (u.side === 1) { this.enemy(u); this.finish(u); }
     return this.out();
   }

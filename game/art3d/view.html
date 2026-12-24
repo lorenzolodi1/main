@@ -1,0 +1,5 @@
+<!DOCTYPE html><body style="margin:0;background:#8a8a8a"><canvas id=c></canvas><script type=module>
+import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+const g=await new GLTFLoader().loadAsync('/art3d/src/base.vrm');const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(1500,900);const s=new THREE.Scene();s.background=new THREE.Color('#8a8a8a');s.add(new THREE.HemisphereLight(0xffffff,0x888888,3));const d=new THREE.DirectionalLight(0xffffff,2);d.position.set(1,2,2);s.add(d);s.add(g.scene);
+window.G={g,THREE,r,s};window.shot=(views)=>{r.setScissorTest(true);const w=1500/views.length;views.forEach(([x,y,z,tx,ty,tz,f],i)=>{const cam=new THREE.PerspectiveCamera(f,w/900,.1,50);cam.position.set(x,y,z);cam.lookAt(tx,ty,tz);r.setViewport(i*w,0,w,900);r.setScissor(i*w,0,w,900);r.render(s,cam)})};shot([[0,1,5,0,.8,0,22],[2.2,1.4,3,0,1.42,0,7],[0,1.42,4,0,1.42,0,5.5],[4,1,-2,0,.8,0,22]]);window.ok=1;
+</script></body>
