@@ -16,7 +16,7 @@ button:focus-visible,[role=button]:focus-visible{outline:.06rem solid var(--gold
 .ransom{display:inline-flex;flex-wrap:wrap;gap:0 .28em;line-height:1.06}.ransom .rw{display:inline-flex}.ransom i{font-style:normal;font-weight:400;display:inline-block;padding:0 .11em .02em;margin:0 -.02em;min-width:.42em;text-align:center}
 .ransom.pop i{animation:pop .42s var(--snap) both;animation-delay:calc(var(--i)*32ms)}@keyframes pop{from{scale:0;opacity:0}}
 /* ---- astrolabio */
-.astro{position:absolute;pointer-events:none;overflow:visible}.astro .spin{transform-origin:200px 200px;animation:spin 90s linear infinite}.astro .rev{animation-direction:reverse;animation-duration:140s}@keyframes spin{to{transform:rotate(360deg)}}
+.astro{position:absolute;pointer-events:none;overflow:visible}.astro .spin{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform;animation:spin 90s linear infinite}.astro .rev{animation-direction:reverse;animation-duration:140s}@keyframes spin{to{transform:rotate(360deg)}}
 /* ---- bottoni */
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.16rem;min-height:1.2rem;padding:.16rem .6rem;font:400 .5rem/1 Anton;text-transform:uppercase;letter-spacing:.02em;color:var(--bone);isolation:isolate;transition:transform .12s var(--snap)}
 .btn::before,.btn::after{content:'';position:absolute;inset:0;z-index:-1;clip-path:polygon(3% 12%,98% 0,100% 82%,1% 100%);background:var(--ink)}

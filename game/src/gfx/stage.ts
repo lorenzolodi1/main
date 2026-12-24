@@ -26,6 +26,6 @@ export class Stage {
     if (ms > 200) return; this.avg += (ms - this.avg) * 0.05; this.fps = 1000 / this.avg; if (save().set.quality !== 'auto') return;
     if (this.avg > 21) { if (++this.hot > 50 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - 0.25); this.hot = 0; this.avg = 16; this.patience *= 4; this.size(); } this.idle = 0; } else { this.hot = 0; if (this.avg < 17.4 && ++this.idle > this.patience && this.dpr < Math.min(2, devicePixelRatio)) { this.dpr = Math.min(this.dpr + 0.25, 2); this.idle = 0; this.size(); } }
   }
-  private frame(dt: number) { const v = this.view; if (!v || this.paused) return; dt *= this.timeScale; U.time.value += dt; v.update(dt); const f = v.focus?.(); if (f) { SHADOW.aim(f[0], f[1]); SHADOW.render(this.r, v.scene); } else VU.u.shOn.value = 0; this.r.render(v.scene, v.cam); }
+  private frame(dt: number) { const v = this.view; if (!v || this.paused) return; dt *= this.timeScale; U.time.value += dt; v.update(dt); v.scene.matrixWorldAutoUpdate = false; v.scene.updateMatrixWorld(); /* once, for shadow and picture both */ const f = v.focus?.(); if (f) { SHADOW.aim(f[0], f[1]); SHADOW.render(this.r, v.scene); } else VU.u.shOn.value = 0; this.r.render(v.scene, v.cam); }
   project(p: THREE.Vector3): { x: number; y: number; vis: boolean } { const q = p.clone().project(this.view!.cam); return { x: (q.x * 0.5 + 0.5) * this.w, y: (-q.y * 0.5 + 0.5) * this.h, vis: q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.1 }; }
 }

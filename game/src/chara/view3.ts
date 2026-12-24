@@ -10,6 +10,8 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);
 #endif
 }`;
+/** What a body casts with. Its own material, so the shadow pass never has to switch one shader back and forth between bodies and houses. */
+export const CAST = new THREE.ShaderMaterial({ vertexShader: DV, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', side: THREE.DoubleSide }); CAST.allowOverride = false;
 /** One crisp shadow map shared by a whole view. Casters live on layer 1. */
 export class Shadow {
   rt: THREE.WebGLRenderTarget; cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 30); mat = new THREE.ShaderMaterial({ vertexShader: DV, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', side: THREE.DoubleSide }); on = true;

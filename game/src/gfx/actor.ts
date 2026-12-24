@@ -25,23 +25,26 @@ export function dyed(b: Baked, s?: Pick<Skin, 'seed' | 'rarity' | 'ed'>): Mat[] 
 }
 
 interface Opt { base?: string; lod?: number; skin?: string | null; h?: number; view?: ViewU }
-const TIP = new THREE.Vector3(), Q0 = new THREE.Vector3();
+const MW = new THREE.Matrix4(), TIP = new THREE.Vector3(), Q0 = new THREE.Vector3();
 /** A body in a scene: skeleton, clip player, springs, face, weapon trail. */
 export class Actor {
   group = new THREE.Group(); chara: Chara; rig: Rig; anim: Player; h: number; /** world yaw now / wanted; 0 looks at the camera (+z) */ yaw = 0; yawT = 0; turn = 14; mood?: Mood; talking = false; /** look at this point with the head */ gaze?: THREE.Vector3; private gz = 0;
-  private acc = 1; private blink = 1 + Math.random() * 4; private face: Record<string, number> = {}; private blob: THREE.Mesh; trail?: Trail; trailCol = '#e5342b'; hide = new Set<string>(); casts = true; fps = 60; get mob() { return this.anim.base === 'mob'; }
+  private acc = Math.random() / 30; /* out of step with the others: the crowd never moves all in one frame */ private blink = 1 + Math.random() * 4; private face: Record<string, number> = {}; private blob: THREE.Mesh; trail?: Trail; trailCol = '#e5342b'; hide = new Set<string>(); casts = true; /** far from the eye: drawn with the coarser mesh */ far = false; fps = 60; get mob() { return this.anim.base === 'mob'; }
   static async make(id: string, o: Opt = {}): Promise<Actor> { const b = await loadChara(id), sk = o.skin === null ? undefined : o.skin ? save().skins.find(x => x.id === o.skin) : skinOf(id, 'skin'); return new Actor(id, b, dyed(b, sk), o); }
   constructor(public id: string, b: Baked, mats: Mat[], o: Opt) {
     this.chara = new Chara(b, o.view ?? VU, mats, o.lod ?? 1); this.rig = new Rig(this.chara); const st = stance(id), g = this.rig; g.off2 = st.off2 ?? -0.2; if (st.left) g.grip = { r: false, l: true }; if (id === 'brusca' || id === 'echo' || !id.match(/^(rigo|alda|bodo|caslon|sibilla|ottavia|moro|zefiro|tito|lazzaro|gemma|orfeo|numa|minio)$/)) g.grip = { r: false, l: false };
     this.anim = new Player(id, o.base ?? 'idle'); const s = o.h ? o.h / b.h : 1; this.h = b.h * s; this.group.scale.setScalar(s); this.group.add(this.chara.root);
-    this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.42 * b.h / 1.75, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#07040a', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); this.blob.position.y = 0.012; this.group.add(this.blob); this.pose(0.001);
+    this.blob = new THREE.Mesh(new THREE.CircleGeometry(0.42 * b.h / 1.75, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#07040a', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); this.blob.position.y = 0.012; this.group.add(this.blob); this.still(); this.pose(0.001);
   }
+  /** The scene asks for every bone's matrix each time it is drawn. If neither the pose nor the place has changed, the answer is already there. */
+  private stale = true;
+  private still() { const g = this.group, r = this.chara.root, all = THREE.Object3D.prototype.updateMatrixWorld; this.chara.quiet = true; r.updateMatrixWorld = () => { r.updateMatrix(); if (!this.stale && MW.multiplyMatrices(g.matrixWorld, r.matrix).equals(r.matrixWorld)) return; this.stale = false; this.chara.moved = true; all.call(r, true); }; }
   get p() { return this.group.position; }
   get u() { return this.chara.own as Record<string, THREE.IUniform>; }
   set flip(v: boolean) { this.yawT = v ? -Math.PI / 2 : Math.PI / 2; }
   facing(y: number, now = false) { this.yawT = y; if (now) { this.yaw = y; this.group.rotation.y = y; this.rig.reset(); } }
   toward(p: THREE.Vector3, now = false) { this.facing(Math.atan2(p.x - this.p.x, p.z - this.p.z), now); }
-  weapon(on: boolean) { for (const n of ['R_Weapon', 'L_Weapon']) if (this.chara.ix.has(n)) this.chara.bone(n).scale.setScalar(on ? 1 : 1e-4); }
+  weapon(on: boolean) { for (const n of ['R_Weapon', 'L_Weapon']) if (this.chara.ix.has(n)) this.chara.bone(n).scale.setScalar(on ? 1 : 1e-4); this.stale = true; }
   flash(col = '#ffffff', v = 1) { const c = lin(col); (this.u.flash.value as THREE.Vector4).set(c.r, c.g, c.b, v); }
   tint(col: THREE.Color, a: number) { (this.u.tint.value as THREE.Vector4).set(col.r, col.g, col.b, a); this.u.fogA && (this.u.fogA.value = a); }
   /** World position of a point along the weapon (metres from the grip). */
@@ -49,7 +52,7 @@ export class Actor {
   bone(n: string, out = new THREE.Vector3()) { return out.setFromMatrixPosition(this.chara.bone(n).matrixWorld); }
   private pose(dt: number) {
     const a = this.anim.out, r = this.chara.root, k = this.rig.k; if (this.gaze || this.gz) { let g = 0; if (this.gaze) { g = Math.atan2(this.gaze.x - this.p.x, this.gaze.z - this.p.z) - this.yaw; g = Math.atan2(Math.sin(g), Math.cos(g)); g = Math.abs(g) > 1.9 ? 0 : Math.max(-0.95, Math.min(0.95, g)); } this.gz += (g - this.gz) * Math.min(1, dt * 5); if (Math.abs(this.gz) < 0.002 && !this.gaze) this.gz = 0; a[AT.n + 1] += this.gz * 57.3 * 0.8; a[AT.s + 1] += this.gz * 57.3 * 0.2; }
-    this.rig.solve(a); r.position.set(a[AT.o] * k, a[AT.o + 1] * k, a[AT.o + 2] * k); r.rotation.set(a[AT.tp] * Math.PI / 180, a[AT.tu] * Math.PI / 180, 0); this.group.updateMatrixWorld(); this.rig.springs(dt);
+    this.rig.solve(a); r.position.set(a[AT.o] * k, a[AT.o + 1] * k, a[AT.o + 2] * k); r.rotation.set(a[AT.tp] * Math.PI / 180, a[AT.tu] * Math.PI / 180, 0); this.group.updateWorldMatrix(true, false); this.stale = true; this.rig.springs(dt); this.chara.moved = true;
   }
   update(dt: number) {
     const d = Math.atan2(Math.sin(this.yawT - this.yaw), Math.cos(this.yawT - this.yaw)); this.yaw += d * (1 - Math.exp(-this.turn * dt)); this.group.rotation.y = this.yaw;

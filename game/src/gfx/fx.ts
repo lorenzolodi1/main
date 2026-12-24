@@ -45,6 +45,6 @@ export class Fx {
       const U0 = (p.k % 4) / 4, V1 = 1 - Math.floor(p.k / 4) / 3; for (let v = 0; v < 4; v++) { const X = (v === 1 || v === 2 ? 1 : -1) * p.sx, Y = v > 1 ? 1 : -1, lx = X * c - Y * q, ly = X * q + Y * c, o = (n * 4 + v) * 3; if (p.flat) { P[o] = p.x + lx; P[o + 1] = p.y; P[o + 2] = p.z - ly; } else { P[o] = p.x + R.x * lx + V.x * ly; P[o + 1] = p.y + R.y * lx + V.y * ly; P[o + 2] = p.z + R.z * lx + V.z * ly; } const i = (n * 4 + v) * 4, j = (n * 4 + v) * 2; C[i] = p.c.r; C[i + 1] = p.c.g; C[i + 2] = p.c.b; C[i + 3] = a; W[j] = U0 + (X > 0 ? 0.25 : 0); W[j + 1] = V1 - (Y > 0 ? 0 : 1 / 3); }
       n++;
     }
-    this.mesh.geometry.setDrawRange(0, n * 6); if (n) { this.pos.needsUpdate = this.col.needsUpdate = this.uv.needsUpdate = true; } this.mesh.visible = n > 0;
+    this.mesh.geometry.setDrawRange(0, n * 6); if (n) for (const a of [this.pos, this.col, this.uv]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4 * a.itemSize); a.needsUpdate = true; } this.mesh.visible = n > 0;
   }
 }

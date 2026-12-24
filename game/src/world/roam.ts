@@ -56,8 +56,11 @@ export class Roam implements View {
     if (this.lamps.length && (this.lampT -= dt) < 0) { this.lampT = 0.25; const c = this.look; lampsAt(this.lamps.length > 8 ? [...this.lamps].sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z + 1) - Math.hypot(b[0] - c.x, b[2] - c.z + 1)).slice(0, 8) : this.lamps); }
     this.tick?.(dt); this.zoom += (this.zoomT - this.zoom) * (1 - Math.exp(-4 * dt)); this.shake = Math.max(0, this.shake - dt * 3); const D = this.dist * this.zoom, s = this.shake * 0.25;
     this.cam.position.set(this.look.x + (Math.random() - .5) * s, this.look.y + Math.sin(this.pitch) * D + (Math.random() - .5) * s, this.look.z + Math.cos(this.pitch) * D); this.cam.lookAt(this.look.x, this.look.y, this.look.z); this.cam.updateMatrixWorld();
-    for (const a of this.actors) { const d = Math.hypot(a.p.x - this.look.x, a.p.z - this.look.z), vis = d < 15; a.group.visible = vis; if (!vis) continue; a.gaze = a !== P && P && !a.mob && d < 7 && Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) < 3.6 ? P.p : undefined; a.tint(U.fog.value, Math.max(0, Math.min(0.94, (Math.hypot(a.p.x - U.hero.value.x, a.p.z - U.hero.value.z) - U.fogR.value.x) / (U.fogR.value.y - U.fogR.value.x) * 1.0))); a.update(dt); } this.fx.update(dt, this.cam);
+    this.view.setFromProjectionMatrix(this.vm.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
+    for (const a of this.actors) { const d = Math.hypot(a.p.x - this.look.x, a.p.z - this.look.z); this.ball.center.set(a.p.x, a.h * 0.5, a.p.z); this.ball.radius = a.h * 0.5 + 1.7; const vis = d < 15 && this.view.intersectsSphere(this.ball); if (vis && !a.group.visible) a.rig.reset(); a.group.visible = vis; if (!vis) continue; if (a !== P && a.h < 2.6) a.chara.lod(d > (a.far ? 5.4 : 6.2) ? 2 : 1), a.far = d > (a.far ? 5.4 : 6.2); // out of frame, shadow included: neither moved nor drawn
+      a.gaze = a !== P && P && !a.mob && d < 7 && Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) < 3.6 ? P.p : undefined; a.tint(U.fog.value, Math.max(0, Math.min(0.94, (Math.hypot(a.p.x - U.hero.value.x, a.p.z - U.hero.value.z) - U.fogR.value.x) / (U.fogR.value.y - U.fogR.value.x) * 1.0))); a.update(dt); } this.fx.update(dt, this.cam);
   }
+  private view = new THREE.Frustum(); private vm = new THREE.Matrix4(); private ball = new THREE.Sphere();
   focus(): [THREE.Vector3, number] { return [this.look, 8.4 * Math.min(1, this.zoom + 0.1)]; }
   dispose() { for (const a of this.actors) a.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); }); }
 }
