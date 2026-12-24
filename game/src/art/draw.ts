@@ -76,7 +76,7 @@ export function shape(d: string, fill: string, o: { sh?: string | string[]; shc?
 }
 
 // ---------- colore
-export function rgb(h: string): [number, number, number] { const v = parseInt(h.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; }
+export function rgb(h: string): [number, number, number] { if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; const v = parseInt(h.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; }
 export const hex = (r: number, gg: number, b: number) => '#' + [r, gg, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 export function mix(a: string, b: string, t: number): string { const x = rgb(a), y = rgb(b); return hex(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t); }
 /** Ombra: scurisce virando verso il viola-inchiostro, mai verso il grigio. */

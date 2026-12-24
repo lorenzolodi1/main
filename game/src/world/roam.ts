@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import type { Stage, View } from '../gfx/stage';
+import { Actor } from '../gfx/actor';
+import { Fx } from '../gfx/fx';
+import { U } from '../gfx/toon';
+import { rigAtlas, skinOf } from '../art/rigs';
+import { auraKind, inkColor } from '../art/cosmetics';
+import { sfx } from '../core/audio';
+
+export interface Rect { x0: number; x1: number; z0: number; z1: number }
+export interface Spot { id: string; label: string; icon?: string; x: number; z: number; r: number; h?: number; actor?: Actor; act: () => void; hot?: boolean; tone?: string; far?: number }
+/** Esplorazione comune a hub e livelli: joystick, tocco sugli oggetti, camera a tre quarti. */
+export class Roam implements View {
+  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(44, 0.5, 0.5, 90); fx = new Fx(); player!: Actor; actors: Actor[] = []; spots: Spot[] = []; walk: Rect[] = []; solid: { x: number; z: number; r: number }[] = []; blocks: Rect[] = [];
+  move = new THREE.Vector2(); goal?: { spot?: Spot; x: number; z: number }; locked = false; speed = 5.2; pitch = 0.86; dist = 20; camX = 0.7; look = new THREE.Vector3(); zoom = 1; zoomT = 1; private step = 0; dashT = 0; private dashCd = 0; private dashV = new THREE.Vector2(); shake = 0; bounds?: Rect; tick?: (dt: number) => void; trail = 0;
+  constructor(public stage: Stage) { this.scene.add(this.fx.mesh); }
+  async spawnPlayer(id: string, x: number, z: number) { this.player = new Actor(await rigAtlas(id, 0.42), 1.95, 'calm'); this.player.headScale = 1.22; this.player.hide.add('weapon'); this.player.hide.add('off'); this.player.p.set(x, 0, z); this.scene.add(this.player.group); this.actors.push(this.player); this.look.set(x * this.camX, 0.9, z); (this as any).pid = id; }
+  async addActor(id: string, x: number, z: number, h = 1.9, base = 'calm') { const a = new Actor(await rigAtlas(id, 0.42), h, base); a.headScale = base === 'mob' ? 1 : 1.22; a.hide.add('weapon'); a.hide.add('off'); a.p.set(x, 0, z); this.scene.add(a.group); this.actors.push(a); return a; }
+  free(x: number, z: number, r = 0.32): boolean {
+    if (!this.walk.some(w => x > w.x0 + r && x < w.x1 - r && z > w.z0 + r && z < w.z1 - r) && !(this.walk.some(w => x + r > w.x0 && x + r < w.x1 && z > w.z0 && z < w.z1) && this.walk.some(w => x - r > w.x0 && x - r < w.x1 && z > w.z0 && z < w.z1) && this.walk.some(w => z + r > w.z0 && z + r < w.z1 && x > w.x0 && x < w.x1) && this.walk.some(w => z - r > w.z0 && z - r < w.z1 && x > w.x0 && x < w.x1))) return false;
+    for (const s of this.solid) if ((x - s.x) ** 2 + (z - s.z) ** 2 < (s.r + r) ** 2) return false;
+    for (const b of this.blocks) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return false;
+    return true;
+  }
+  slide(p: THREE.Vector3, dx: number, dz: number) { if (this.free(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; return true; } if (this.free(p.x + dx, p.z)) { p.x += dx; return true; } if (this.free(p.x, p.z + dz)) { p.z += dz; return true; } return false; }
+  dash(dx: number, dy: number) { if (this.locked || this.dashCd > 0) return; const l = Math.hypot(dx, dy) || 1; this.dashV.set(dx / l, dy / l); this.dashT = 0.2; this.dashCd = 0.75; this.goal = undefined; this.player.anim.play('dash'); sfx('dash'); const at = this.player.p.clone().setY(0.6); for (let i = 0; i < 6; i++) this.fx.add('line', at.clone().add(new THREE.Vector3((Math.random() - .5) * .8, Math.random() * 1.2, 0)), i % 2 ? '#120d14' : '#e5342b', { s0: 1.4, s1: 0.4, r: -Math.atan2(dy, dx), d: 0.35, v: [-dx / l * 2, 0, -dy / l * 2] }); }
+  /** Tocco diretto su un oggetto del mondo. */
+  tap(px: number, py: number): Spot | undefined {
+    if (this.locked) return; let best: Spot | undefined, bd = 1e9; const v = new THREE.Vector3();
+    for (const s of this.spots) { const hh = s.h ?? 1.9, a = this.stage.project(v.set(s.x, 0, s.z)), b = this.stage.project(v.set(s.x, hh, s.z)); if (!a.vis && !b.vis) continue; const cy = (a.y + b.y) / 2, ry = Math.abs(a.y - b.y) / 2 + 22, rx = Math.max(38, ry * 0.62), d = ((px - a.x) / rx) ** 2 + ((py - cy) / ry) ** 2; if (d < 1 && d < bd) { bd = d; best = s; } }
+    if (best) { this.goTo(best); return best; }
+  }
+  goTo(s: Spot) { sfx('tap'); this.goal = { spot: s, x: s.x, z: s.z }; this.fx.add('ring', new THREE.Vector3(s.x, 0.06, s.z), '#e5342b', { s0: 2.4, s1: 0.8, d: 0.4, flat: true }); }
+  update(dt: number) {
+    const P = this.player; this.dashCd -= dt;
+    if (P) {
+      let vx = this.move.x, vz = this.move.y, sp = this.speed * Math.min(1, Math.hypot(vx, vz)); const l = Math.hypot(vx, vz);
+      if (this.locked) { vx = vz = sp = 0; this.goal = undefined; } else if (this.dashT > 0) { this.dashT -= dt; vx = this.dashV.x; vz = this.dashV.y; sp = 17; } else if (l > 0.12) { vx /= l; vz /= l; this.goal = undefined; }
+      else if (this.goal) { const dx = this.goal.x - P.p.x, dz = this.goal.z - P.p.z, d = Math.hypot(dx, dz), need = this.goal.spot?.r ?? 0.2; if (d < need) { const s = this.goal.spot; this.goal = undefined; vx = vz = sp = 0; if (s) { P.flip = dx < 0; s.act(); } } else { vx = dx / d; vz = dz / d; sp = this.speed; } } else sp = 0;
+      if (sp > 0.3) { const ok = this.slide(P.p, vx * sp * dt, vz * sp * dt); if (!ok && this.goal && !this.slide(P.p, vz * sp * dt, -vx * sp * dt)) this.goal = undefined; if (Math.abs(vx) > 0.12) P.flip = vx < 0; if (this.dashT <= 0) { if (P.anim.base !== 'run') { P.anim.rest('run'); P.anim.clip = 'run'; P.anim.t = 0; } P.anim.speed = 0.75 + sp / this.speed * 0.35; this.step += dt * sp; if (this.step > 1.35) { this.step = 0; sfx('step'); this.fx.add('splat', P.p.clone().setY(0.05), '#120d14', { s0: 0.2, s1: 0.5, d: 0.35, flat: true, r: Math.random() * 6 }); } } P.anim.wind = -Math.abs(vx) * 0.35; }
+      else { P.anim.speed = 1; P.anim.wind = 0; if (P.anim.base !== 'calm') { P.anim.rest('calm'); P.anim.clip = 'calm'; P.anim.t = 0; } }
+      const au = skinOf((this as any).pid, 'aura'); if (au && (this.trail += dt) > 0.13) { this.trail = 0; aura(this.fx, P.p, au.seed); }
+      const b = this.bounds, tx = Math.max(b?.x0 ?? -99, Math.min(b?.x1 ?? 99, P.p.x)) * this.camX, tz = Math.max(b?.z0 ?? -99, Math.min(b?.z1 ?? 99, P.p.z)); const q = 1 - Math.exp(-6 * dt); this.look.x += (tx + vx * sp * 0.08 - this.look.x) * q; this.look.z += (tz + vz * sp * 0.08 - this.look.z) * q; U.hero.value.copy(P.p);
+    }
+    this.tick?.(dt); this.zoom += (this.zoomT - this.zoom) * (1 - Math.exp(-4 * dt)); this.shake = Math.max(0, this.shake - dt * 3); const D = this.dist * this.zoom, s = this.shake * 0.25;
+    this.cam.position.set(this.look.x + (Math.random() - .5) * s, this.look.y + Math.sin(this.pitch) * D + (Math.random() - .5) * s, this.look.z + Math.cos(this.pitch) * D); this.cam.lookAt(this.look.x, this.look.y, this.look.z); this.cam.updateMatrixWorld();
+    for (const a of this.actors) { a.update(dt, this.cam, 0.55); a.body.renderOrder = 10 + a.p.z * 0.05; } this.fx.update(dt, this.cam);
+  }
+  dispose() { for (const a of this.actors) a.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); }); }
+}
+export function aura(fx: Fx, p: THREE.Vector3, seed: number) {
+  const c = inkColor(seed), k = auraKind(seed), at = p.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, Math.random() * 1.5, (Math.random() - .5) * .3));
+  if (k === 'Lettere') fx.add('glyph', at, c, { s0: .1, s1: .42, d: .9, v: [0, 1, 0], vr: 2, r: Math.random() }); else if (k === 'Scintille') fx.add('cross', at, c, { s0: .5, s1: .05, d: .6, vr: 4 }); else if (k === 'Pagine') fx.add('page', at, c, { s0: .36, s1: .12, d: 1, v: [.6, .9, 0], vr: 4 });
+  else if (k === 'Gocce') fx.add('drop', at, c, { s0: .3, s1: .05, d: .7, g: -5 }); else if (k === 'Anelli') fx.add('ring', p.clone().setY(.08), c, { s0: .3, s1: 1.7, d: .8, flat: true }); else fx.add('shard', at, c, { s0: .46, s1: .1, d: .7, v: [0, 1.6, 0], r: Math.random() * 6 });
+}
