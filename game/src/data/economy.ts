@@ -14,6 +14,8 @@ export const GACHA = {
   standard5: ['moro', 'zefiro'], pool4: ['tito', 'brusca', 'lazzaro', 'gemma', 'orfeo', 'numa'],
   schedule: ['ottavia', 'caslon', 'sibilla', 'echo'], bannerDays: 10,
 };
+/** Test edition: every currency is endless by default. Set to false before release (it also hides the switch in Options). */
+export const TEST_FUNDS = true;
 export const START = { piombini: 1600, pigmento: 300, carta: 2000, bozze: 12 };
 export const REWARD = { fight: { piombini: 12, carta: 160, bozze: 1 }, elite: { piombini: 30, carta: 350, bozze: 3 }, boss: { piombini: 80, carta: 900, bozze: 6 }, chest: { piombini: 10, carta: 120, bozze: 1 }, runFirst: 160, runClear: 60 };
 export const LEVEL = { cap: 40, cost: (l: number) => ({ carta: 80 + l * 40, bozze: 1 + Math.floor(l / 6) }), growth: 0.09, dupe: 0.06 };

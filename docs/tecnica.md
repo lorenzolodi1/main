@@ -47,6 +47,10 @@ Il gioco è una pagina web con i suoi pacchetti dentro un'app Android vera, inst
 
 Prima di pubblicare sullo store conviene rileggerle con un occhio legale, soprattutto OpenRAIL-M.
 
+## Fondi infiniti per i test
+
+In questa edizione ogni valuta è infinita. Si spegne da Options → "Endless funds"; il saldo vero resta intatto. **Prima di pubblicare** va messo `TEST_FUNDS = false` in `game/src/data/economy.ts`: toglie anche l'interruttore.
+
 ## Aggiornare
 
 | Cosa cambia | Comando in `app/` | Sul telefono |

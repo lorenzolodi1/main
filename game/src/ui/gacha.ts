@@ -5,7 +5,7 @@ import { CUR, GACHA, type Cur } from '../data/economy';
 import { CHAR, ELEMENTS, ROLES } from '../data/characters';
 import { banner } from '../core/clock';
 import { grant, newPity, pull, pullSkin, rate5, type Grant } from '../core/gacha';
-import { flush, save, type Skin } from '../core/save';
+import { endless, flush, pay, save, type Skin } from '../core/save';
 import { secure } from '../core/rng';
 import { buzz, music, sfx } from '../core/audio';
 import { RAR, look, patternDef, skinName, inkColor, auraKind } from '../art/cosmetics';
@@ -14,7 +14,7 @@ import { loadChara } from '../chara/store';
 import { pressRoom, returns } from './pressroom';
 import { emit } from '../core/bus';
 
-export const wallet = (...c: Cur[]) => `<div class="wal">${c.map(k => `<span>${icon(CUR[k].icon)}${save().cur[k].toLocaleString('en-GB')}</span>`).join('')}</div>`;
+export const wallet = (...c: Cur[]) => `<div class="wal">${c.map(k => `<span>${icon(CUR[k].icon)}${endless() ? '∞' : save().cur[k].toLocaleString('en-GB')}</span>`).join('')}</div>`;
 export const refreshWallet = (e: HTMLElement, ...c: Cur[]) => { const w = $('.wal', e); if (w) w.outerHTML = wallet(...c); };
 const pc = (v: number, d = 1) => (v * 100).toLocaleString('en-GB', { maximumFractionDigits: d }) + '%';
 const pity = () => (save().pity.evento ??= newPity());
@@ -31,8 +31,8 @@ export function openGacha(back: () => void) {
   const upd = () => { const q = pity(); $('.gpit span', s.el).innerHTML = `5★ guaranteed within <b>${GACHA.hard5 - q.five}</b>${q.guar5 ? ` · next is <b>${esc(c.name)}</b>` : ''}`; refreshWallet(s.el, 'piombini'); $('.p1 small', s.el).innerHTML = icon('sort') + GACHA.cost; $('.p10 small', s.el).innerHTML = icon('sort') + GACHA.cost * 10; };
   upd(); tap($('.pr', s.el), () => rates(s.el));
   const go = async (n: number) => {
-    const S = save(), cost = GACHA.cost * n; if (S.cur.piombini < cost) { sfx('no'); toast('Not enough Sorts. The Margin and the Gazette have more.', 'red'); return; }
-    S.cur.piombini -= cost; const q = pity(), res: Grant[] = []; for (let i = 0; i < n; i++) { const x = pull(q, b, secure); res.push(grant(S, x)); S.history.unshift({ b: 'evento', id: x.id, s: x.stars, t: Date.now() }); } S.history.length = Math.min(S.history.length, 200); flush(); // salvato PRIMA dell'animazione: chiudere l'app non cambia l'esito
+    const S = save(), cost = GACHA.cost * n; if (!pay({ piombini: cost })) { sfx('no'); toast('Not enough Sorts. The Margin and the Gazette have more.', 'red'); return; }
+    const q = pity(), res: Grant[] = []; for (let i = 0; i < n; i++) { const x = pull(q, b, secure); res.push(grant(S, x)); S.history.unshift({ b: 'evento', id: x.id, s: x.stars, t: Date.now() }); } S.history.length = Math.min(S.history.length, 200); flush(); // salvato PRIMA dell'animazione: chiudere l'app non cambia l'esito
     if (import.meta.env.DEV) { const w = new URLSearchParams(location.search).get('who'); if (w) res.splice(0, res.length, { id: w, stars: CHAR[w].stars, isNew: true, dupe: 1, bonus: '' } as unknown as Grant); }
     for (const r of res) if (CHAR[r.id]) void loadChara(r.id).catch(() => {}); await pressRoom(Stage.main, Math.max(...res.map(r => r.stars)) as 3 | 4 | 5, Stage.main.view!); await reveal(res); upd(); emit('pulled', res);
   };
@@ -77,6 +77,6 @@ export function openAtelier(back: () => void, wardrobe: () => void) {
   const upd = () => { $('.k', s.el).textContent = String(K.hardLeg - S.skinPity); refreshWallet(s.el, 'pigmento'); }; upd();
   tap($('.pr', s.el), () => sheet(s.el, `<h2>Atelier rates</h2><p>Cost: ${GACHA.costSkin} Pigment per garment. In this edition Pigment is earned only by playing.</p><table><tr><td>Illuminated</td><td>${pc(K.leg)}</td></tr><tr><td>Epic</td><td>${pc(K.epi)}</td></tr><tr><td>Rare</td><td>${pc(K.rar)}</td></tr><tr><td>Common</td><td>${pc(1 - K.leg - K.epi - K.rar)}</td></tr></table><p>One Illuminated within ${K.hardLeg} garments for certain.</p><p>Type: garment 60%, aura 20%, ink 20%. Garments are cosmetic only and never change strength.</p>`));
   tap($('.wd', s.el), () => { s.close(); wardrobe(); });
-  const go = async (n: number) => { const c = GACHA.costSkin * n; if (S.cur.pigmento < c) { sfx('no'); toast('Not enough Pigment. Try the Gazette, a descent or the stationer.', 'red'); return; } S.cur.pigmento -= c; const r = Array.from({ length: n }, () => pullSkin(S, secure)); flush(); await showSkins(r); upd(); }; tap($('.p1', s.el), () => void go(1)); tap($('.p10', s.el), () => void go(10));
+  const go = async (n: number) => { const c = GACHA.costSkin * n; if (!pay({ pigmento: c })) { sfx('no'); toast('Not enough Pigment. Try the Gazette, a descent or the stationer.', 'red'); return; } const r = Array.from({ length: n }, () => pullSkin(S, secure)); flush(); await showSkins(r); upd(); }; tap($('.p1', s.el), () => void go(1)); tap($('.p10', s.el), () => void go(10));
 }
 function showSkins(r: Skin[]): Promise<void> { return new Promise(d => { const top = Math.max(...r.map(x => x.rarity)); sfx(top === 3 ? 'r5' : top === 2 ? 'r4' : 'r3'); buzz(top > 1 ? 'heavy' : 'medium'); const s = screen(`<div class="body"><div class="skg ${r.length === 1 ? 'one' : ''}">${[...r].sort((a, b) => b.rarity - a.rarity).map((k, i) => skinCard(k, i)).join('')}</div></div><div class="cen"><button class="btn red ok">Continue</button></div>`, 'dark dots', { title: 'Freshly sewn', back: () => { s.close(); d(); } }); s.el.querySelector('.back')?.remove(); tap($('.ok', s.el), () => { s.close(); d(); }); }); }

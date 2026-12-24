@@ -9,7 +9,7 @@ import { BattleView, results } from './battle/view';
 import { GLOSSES, type Gloss } from './data/story';
 import { leave } from './ui/evidence';
 import { REWARD, CUR, type Cur } from './data/economy';
-import { commit, save } from './core/save';
+import { commit, pay, save } from './core/save';
 import { eventOn } from './core/clock';
 import { track } from './core/quests';
 import { pick, rng, type Rng } from './core/rng';
@@ -103,13 +103,13 @@ export class Run {
   private async resolve(k: string) {
     for (const c of k.split(':')) {
       const n = +(c.match(/\d+/)?.[0] ?? 0); if (c.startsWith('gloss')) await this.offer(n || 1); else if (c.startsWith('heal')) { this.heal(n / 100); sfx('heal'); toast(`The party recovers ${n}% HP`); } else if (c.startsWith('hurt')) { this.heal(-n / 100); sfx('hit'); this.room.shake = 1; toast(`The party loses ${n}% HP`, 'red'); }
-      else if (c.startsWith('carta')) this.give({ carta: n }, false); else if (c.startsWith('pay')) { if (save().cur.carta < n) { toast('Not enough Paper', 'red'); return; } save().cur.carta -= n; commit(); } else if (c === 'energia') { this.gloss.push({ ...GLOSSES.find(g => g.id === 'g8')!, id: 'g8b' + this.i }); toast('Gained: Dog-Ear (+25 starting energy)', 'gold'); this.refresh(); }
+      else if (c.startsWith('carta')) this.give({ carta: n }, false); else if (c.startsWith('pay')) { if (!pay({ carta: n })) { toast('Not enough Paper', 'red'); return; } commit(); } else if (c === 'energia') { this.gloss.push({ ...GLOSSES.find(g => g.id === 'g8')!, id: 'g8b' + this.i }); toast('Gained: Dog-Ear (+25 starting energy)', 'gold'); this.refresh(); }
       else if (c === 'risk') { if (this.r() < 0.6) { toast('Only dark inside, and lead.', 'gold'); this.give({ piombini: 20, carta: 200 }, false); } else { this.heal(-0.2); this.room.shake = 1; sfx('hit'); toast('It was not a chest.', 'red'); await this.offer(2); } }
     }
   }
   private async rest(sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: [[this.team[Math.min(2, this.team.length - 1)], 'smile', 'A lamp. Not a fire. None of us can sit near a fire. Five minutes, no more.']] }, { world: true, choices: ['Rest: +45% HP', 'Read the walls: one Gloss'] }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(c === 0 ? 'heal45' : 'gloss1'); room.locked = false; }
   private async market(sp: { id: string }) {
     const room = this.room; room.locked = true; const price = 450; const c = await talk({ bg: 'margin', lines: [['nerina', 'smirk', `I took these from the pockets of people who no longer need notes. ${price} Paper. You choose.`]] }, { world: true, choices: [`Buy (${price} Paper)`, 'Another time'] });
-    if (c === 0) { if (save().cur.carta < price) toast('Not enough Paper', 'red'); else { save().cur.carta -= price; commit(); sfx('coin'); room.spots = room.spots.filter(s => s.id !== sp.id); await this.offer(2); } } room.locked = false;
+    if (c === 0) { if (!pay({ carta: price })) toast('Not enough Paper', 'red'); else { commit(); sfx('coin'); room.spots = room.spots.filter(s => s.id !== sp.id); await this.offer(2); } } room.locked = false;
   }
 }

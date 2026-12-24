@@ -1,4 +1,4 @@
-import { START, type Cur } from '../data/economy';
+import { START, TEST_FUNDS, type Cur } from '../data/economy';
 export interface OwnedChar { lvl: number; dupes: number; skin?: string; aura?: string; ink?: string; isNew?: boolean }
 export interface Skin { id: string; seed: number; slot: 'costume' | 'aura' | 'inchiostro'; rarity: 0 | 1 | 2 | 3; ed: number }
 export interface Pity { five: number; four: number; guar5: boolean; guar4: boolean; total: number }
@@ -7,14 +7,14 @@ export interface Save {
   chars: Record<string, OwnedChar>; team: string[]; skins: Skin[]; pity: Record<string, Pity>; skinPity: number;
   history: { b: string; id: string; s: number; t: number }[]; step: string; seen: string[]; best: number; runs: number; tuto: string[];
   daily: { day: number; prog: Record<string, number>; claimed: string[] }; login: { day: number; n: number }; shop: { day: number; bought: Record<string, number> };
-  set: { music: number; sfx: number; voice?: number; haptic: boolean; quality: 'auto' | 'bassa' | 'alta'; speed: 1 | 2; auto: boolean; calm: boolean };
+  set: { music: number; sfx: number; voice?: number; haptic: boolean; quality: 'auto' | 'bassa' | 'alta'; speed: 1 | 2; auto: boolean; calm: boolean; endless?: boolean };
 }
 export const VERSION = 1, KEY = 'errata.save';
 const owned = (): OwnedChar => ({ lvl: 1, dupes: 0 });
 export function fresh(now = Date.now()): Save {
   return { v: VERSION, created: now, lastSeen: now, cur: { ...START }, chars: { rigo: owned() }, team: ['rigo'], skins: [], pity: {}, skinPity: 0, history: [], step: 'start', seen: [], best: 0, runs: 0, tuto: [],
     daily: { day: -1, prog: {}, claimed: [] }, login: { day: -1, n: 0 }, shop: { day: -1, bought: {} },
-    set: { music: 0.6, sfx: 0.8, voice: 0.8, haptic: true, quality: 'auto', speed: 1, auto: false, calm: false } };
+    set: { music: 0.6, sfx: 0.8, voice: 0.8, haptic: true, quality: 'auto', speed: 1, auto: false, calm: false, endless: true } };
 }
 /** Migrazioni: aggiungere un passo per versione, mai modificare quelli vecchi. */
 const MIGR: Record<number, (s: any) => void> = {};
@@ -46,4 +46,10 @@ export function flush() {
   native('save', raw);
 }
 export function commit() { if (!timer) timer = window.setTimeout(flush, 250); }
+/** The only way to spend. With endless funds nothing is refused and the real balance is never touched. */
+export const endless = () => TEST_FUNDS && cur.set.endless !== false;
+export function pay(o: Partial<Record<Cur, number>>): boolean {
+  if (endless()) return true; const L = Object.entries(o) as [Cur, number][];
+  if (L.some(([k, n]) => cur.cur[k] < n)) return false; for (const [k, n] of L) cur.cur[k] -= n; return true;
+}
 export function reset() { cur = fresh(); flush(); }
