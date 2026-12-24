@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Stage, View } from '../gfx/stage';
 import { Actor, skinOf } from '../gfx/actor';
 import { Fx } from '../gfx/fx';
-import { U } from '../gfx/toon';
+import { lampsAt, U } from '../gfx/toon';
 import { auraKind, inkColor } from '../art/cosmetics';
 import { sfx } from '../core/audio';
 
@@ -13,7 +13,7 @@ const BIG = 1.12;
 /** Esplorazione comune a hub e livelli: joystick, tocco sugli oggetti, camera a tre quarti. */
 export class Roam implements View {
   scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(44, 0.5, 0.5, 90); fx = new Fx(); player!: Actor; actors: Actor[] = []; spots: Spot[] = []; walk: Rect[] = []; solid: { x: number; z: number; r: number }[] = []; blocks: Rect[] = [];
-  move = new THREE.Vector2(); goal?: { spot?: Spot; x: number; z: number }; locked = false; speed = 5.2; pitch = 0.86; dist = 20; camX = 0.7; look = new THREE.Vector3(); zoom = 1; zoomT = 1; private step = 0; private stuck = 0; dashT = 0; private dashCd = 0; private dashV = new THREE.Vector2(); shake = 0; bounds?: Rect; tick?: (dt: number) => void; trail = 0;
+  move = new THREE.Vector2(); goal?: { spot?: Spot; x: number; z: number }; locked = false; speed = 5.2; pitch = 0.8; dist = 16.6; camX = 0.7; lamps: [number, number, number, number, string][] = []; private lampT = 0; look = new THREE.Vector3(); zoom = 1; zoomT = 1; private step = 0; private stuck = 0; dashT = 0; private dashCd = 0; private dashV = new THREE.Vector2(); shake = 0; bounds?: Rect; tick?: (dt: number) => void; trail = 0;
   constructor(public stage: Stage) { this.scene.add(this.fx.mesh); }
   async spawnPlayer(id: string, x: number, z: number) { this.player = await Actor.make(id, { base: 'calm' }); this.player.group.scale.multiplyScalar(BIG); this.player.h *= BIG; this.player.weapon(false); this.player.p.set(x, 0, z); this.player.facing(Math.PI, true); this.scene.add(this.player.group); this.actors.push(this.player); this.look.set(x * this.camX, 0.9, z); (this as any).pid = id; }
   async addActor(id: string, x: number, z: number, h?: number, base = 'calm') { const a = await Actor.make(id, { base, h }); if (!h) { a.group.scale.multiplyScalar(BIG); a.h *= BIG; } a.weapon(base === 'mob' && id === 'minio'); a.fps = 30; a.p.set(x, 0, z); this.scene.add(a.group); this.actors.push(a); return a; }
@@ -52,11 +52,12 @@ export class Roam implements View {
       const au = skinOf((this as any).pid, 'aura'); if (au && (this.trail += dt) > 0.13) { this.trail = 0; aura(this.fx, P.p, au.seed); }
       const b = this.bounds, tx = Math.max(b?.x0 ?? -99, Math.min(b?.x1 ?? 99, P.p.x)) * this.camX, tz = Math.max(b?.z0 ?? -99, Math.min(b?.z1 ?? 99, P.p.z)); const q = 1 - Math.exp(-6 * dt); this.look.x += (tx + vx * sp * 0.08 - this.look.x) * q; this.look.z += (tz + vz * sp * 0.08 - this.look.z) * q; U.hero.value.copy(P.p);
     }
+    if (this.lamps.length && (this.lampT -= dt) < 0) { this.lampT = 0.25; const c = this.look; lampsAt(this.lamps.length > 8 ? [...this.lamps].sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z + 1) - Math.hypot(b[0] - c.x, b[2] - c.z + 1)).slice(0, 8) : this.lamps); }
     this.tick?.(dt); this.zoom += (this.zoomT - this.zoom) * (1 - Math.exp(-4 * dt)); this.shake = Math.max(0, this.shake - dt * 3); const D = this.dist * this.zoom, s = this.shake * 0.25;
     this.cam.position.set(this.look.x + (Math.random() - .5) * s, this.look.y + Math.sin(this.pitch) * D + (Math.random() - .5) * s, this.look.z + Math.cos(this.pitch) * D); this.cam.lookAt(this.look.x, this.look.y, this.look.z); this.cam.updateMatrixWorld();
     for (const a of this.actors) { const d = Math.hypot(a.p.x - this.look.x, a.p.z - this.look.z), vis = d < 15; a.group.visible = vis; if (!vis) continue; a.gaze = a !== P && P && !a.mob && d < 7 && Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) < 3.6 ? P.p : undefined; a.tint(U.fog.value, Math.max(0, Math.min(0.94, (Math.hypot(a.p.x - U.hero.value.x, a.p.z - U.hero.value.z) - U.fogR.value.x) / (U.fogR.value.y - U.fogR.value.x) * 1.0))); a.update(dt); } this.fx.update(dt, this.cam);
   }
-  focus(): [THREE.Vector3, number] { return [this.look, 9.5 * Math.min(1, this.zoom + 0.1)]; }
+  focus(): [THREE.Vector3, number] { return [this.look, 8.4 * Math.min(1, this.zoom + 0.1)]; }
   dispose() { for (const a of this.actors) a.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); }); }
 }
 export function aura(fx: Fx, p: THREE.Vector3, seed: number) {

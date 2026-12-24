@@ -115,6 +115,8 @@ export class Kit {
     }
     return this;
   }
+  /** Paving: one metre of floor showing a quarter of a two-metre pattern. */
+  tile(x: number, y: number, z: number, col: string, cell: CellName, i: number, j: number): this { const k = CELL[cell], e = 0.0025, s = (1 / GRID - e * 2) / 2, u0 = (k % GRID) / GRID + e + (i & 1) * s, v0 = 1 - Math.floor(k / GRID) / GRID - e - (j & 1) * s - s, [r, g, b] = rgb(col); for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { this.p.push(x + a, y, z + 1 - c); this.n.push(0, 1, 0); this.c.push(r / 255, g / 255, b / 255, 0); this.u.push(u0 + a * s, v0 + c * s); } return this; }
   /** Convex outline [x, y] extruded: axis 'y' lies flat (slabs), 'z' stands up (gravestones, gables). */
   poly(x: number, y: number, z: number, pts: [number, number][], d: number, col: string, o: { axis?: 'y' | 'z'; rotY?: number; rotX?: number; rotZ?: number; top?: CellName; cell?: CellName; line?: number; topCol?: string } = {}): this {
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rotX ?? 0, o.rotY ?? 0, o.rotZ ?? 0, 'YXZ')), t = new THREE.Vector3(), up = o.axis !== 'z', X0 = Math.min(...pts.map(p => p[0])), X1 = Math.max(...pts.map(p => p[0])), Y0 = Math.min(...pts.map(p => p[1])), Y1 = Math.max(...pts.map(p => p[1])), n = pts.length, cx = pts.reduce((a, p) => a + p[0], 0) / n, cy = pts.reduce((a, p) => a + p[1], 0) / n;

@@ -5,7 +5,7 @@ const DV = `
 #include <skinning_pars_vertex>
 void main(){
 #ifdef USE_SKINNING
- mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4((m*vec4(position,1.)).xyz,1.);
+ mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; gl_Position=projectionMatrix*viewMatrix*vec4((m*vec4(position,1.)).xyz,1.);
 #else
  gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);
 #endif
