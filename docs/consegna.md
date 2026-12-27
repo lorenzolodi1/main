@@ -76,3 +76,7 @@ Il gioco verrà venduto: servono piani a pagamento con uso commerciale. Conserva
 ## Stile della UI
 
 Tavole da ridisegnare e prompt pronti: [`stile/prompt.md`](stile/prompt.md).
+
+## Prompt per i personaggi
+
+Midjourney, un personaggio alla volta: [`midjourney.md`](midjourney.md).
