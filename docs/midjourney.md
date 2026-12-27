@@ -106,9 +106,9 @@ Chi è: 24 anni, fonditore di caratteri. Ha chiesto alla pressa la forza per por
 
 Il momento dell'artwork: porta ancora in braccio qualcuno che non c'è più.
 
-Segni fissi: gigante gentile, viso giovane senza barba, bruciatura su guancia e collo, ciocca color rame ossidato, braccio sinistro di piombo fatto di caratteri da stampa con vene verderame, cappotto nero senza maniche con fodera di segni di stampa, grembiule di cuoio, attrezzi da fonditore, telaio di piombo sulla schiena (è il suo scudo), cappottino vuoto e scarpa sinistra. Colore: verderame.
+Segni fissi: gigante gentile, viso giovane senza barba, bruciatura su guancia e collo, treccina sul lato sinistro chiusa da un filo verderame, braccio sinistro di piombo fatto di caratteri da stampa con vene verderame, cappotto nero senza maniche con fodera di tela chiara sfilacciata, grembiule di cuoio, attrezzi da fonditore, telaio di piombo sulla schiena (è il suo scudo), cappottino vuoto e scarpa sinistra. Colore: verderame.
 
-Artwork scelto: `game/art2d/bodo.jpg`, già nella pagina Character. Una sola generazione.
+Artwork definitivo (rifinito a mano, 3040×5376): `game/art2d/bodo.jpg`, già nella pagina Character.
 
 ## Scheda 3D dall'artwork (vale per tutti)
 
@@ -121,7 +121,7 @@ DETAILS:
 
 - Rigo: `The pale canvas sleeve sewn with red stitches is on his own left arm; his right sleeve is black. The red knitted scarf stays close to the neck, its long ends hanging down the front. The white lock of hair is on his own right side.`
 - Alda: `Her own right arm has the loose linen sleeve with blue stitches; her own left arm has the black sleeve and the white glove with a pale ribbon at the wrist. The black streak in her hair is on her own right side, the blue ink tear under her own left eye. The cape and the blue ribbons hang straight down her back. Remove the ledger and the floating pages.`
-- Bodo: `His own left arm is the huge one made of lead type with green veins; his own right arm is human, with a rolled linen sleeve and a bandaged forearm. Remove the lead frame, chains and shoulder strap from his back, the small green coat and the hanging shoe. The long green cords hang straight down.`
+- Bodo: `His own left arm is the huge one made of lead type with green veins; his own right arm is human, with a rolled linen sleeve and a bandaged forearm. The thin braid with a green tie is on his own left side, the burn scar on his own left cheek and neck. Remove the lead frame, chains and shoulder strap from his back, the small green coat and the hanging shoe. The two green cords hang straight down on his own left side.`
 
 Poi ritagliare le tre viste in tre file. Arma: prompt 4 di Rigo, scrivendo al posto di `the sword` l'oggetto: `the pen rapier` per Alda, `the lead printing frame` per Bodo.
 

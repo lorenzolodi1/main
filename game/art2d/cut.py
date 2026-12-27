@@ -3,6 +3,7 @@
 Optional rigo.json beside the picture, all in 0..1 of the picture:
   holes [[x, y], ...]            points in closed white areas that are background seen through the figure
   drop [[[x, y], ...]]           polygons to throw away
+  clear [[x0, y0, x1, y1], ...]  boxes where every scrap of paper is background (gaps between dark locks of hair)
 White closed inside the figure is part of the drawing and is never removed unless `holes` says so: run with --holes to list the candidates."""
 import json, sys
 from pathlib import Path
@@ -30,6 +31,8 @@ for x, y in J.get('holes', []):
     v = l[int(y * H), int(x * W)]; assert v, f'no white at {x},{y}'; gone.add(int(v))
 B = np.isin(l, list(edge | gone))
 light = (np.ptp(im, axis=2) < 16) & (im.min(2) > 225)  # paper stained by compression next to the contour
+for x0, y0, x1, y1 in J.get('clear', []):
+    b = np.zeros_like(B); b[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)] = True; B |= N.binary_opening(b & (np.ptp(im, axis=2) < 16) & (im.min(2) > 205))
 B = N.binary_dilation(B, iterations=int(5 * px), mask=B | light); poly = Image.new('1', (W, H)); dr = ImageDraw.Draw(poly)
 for q in J.get('drop', []): dr.polygon([(x * W, y * H) for x, y in q], fill=1)
 B |= np.asarray(poly); B = N.binary_opening(B, iterations=1) | (B & N.binary_erosion(B)); fg = ~B; l, n = N.label(fg, np.ones((3, 3))); s = N.sum(fg, l, range(1, n + 1)); fg = np.isin(l, [i + 1 for i in range(n) if s[i] > 25 * px * px]); B = ~fg
