@@ -3,7 +3,7 @@ import { Portrait, shot, studio } from './portrait';
 import { pack } from '../core/packs';
 
 /** Painted figures ready for the Character page. Pictures are cut by art2d/cut.py; `head` is where the face is, in 0..1 of the cut picture. */
-export const ART: Record<string, { head: [number, number]; w: number }> = { rigo: { head: [0.54, 0.115], w: 0.76 }, alda: { head: [0.53, 0.13], w: 0.8 } };
+export const ART: Record<string, { head: [number, number]; w: number }> = { rigo: { head: [0.54, 0.115], w: 0.76 }, alda: { head: [0.556, 0.165], w: 0.84 } };
 const PAD = 0.075, BODY = 1 / (1 + 2 * PAD); // same margin as cut.py
 const load = async (n: string) => createImageBitmap(new Blob([await pack(`art/${n}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none' });
 /** A flat card seen by a camera that walks around it. `back` puts a layer behind the card: same size when seen from the front, so nothing is ever bent. */

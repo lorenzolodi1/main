@@ -32,7 +32,7 @@ B = np.isin(l, list(edge | gone))
 light = (np.ptp(im, axis=2) < 16) & (im.min(2) > 225)  # paper stained by compression next to the contour
 B = N.binary_dilation(B, iterations=int(5 * px), mask=B | light); poly = Image.new('1', (W, H)); dr = ImageDraw.Draw(poly)
 for q in J.get('drop', []): dr.polygon([(x * W, y * H) for x, y in q], fill=1)
-B |= np.asarray(poly); B = N.binary_opening(B, iterations=1) | (B & N.binary_erosion(B)); fg = ~B; l, n = N.label(fg, np.ones((3, 3))); s = N.sum(fg, l, range(1, n + 1)); fg = np.isin(l, [i + 1 for i in range(n) if s[i] > 1500 * px * px]); B = ~fg
+B |= np.asarray(poly); B = N.binary_opening(B, iterations=1) | (B & N.binary_erosion(B)); fg = ~B; l, n = N.label(fg, np.ones((3, 3))); s = N.sum(fg, l, range(1, n + 1)); fg = np.isin(l, [i + 1 for i in range(n) if s[i] > 25 * px * px]); B = ~fg
 # soft edge: how much ink and how much paper there is in each border pixel
 core = N.binary_erosion(fg, iterations=2); thin = fg & ~N.binary_dilation(core, iterations=3); core |= thin; i = N.distance_transform_edt(~core, return_distances=False, return_indices=True); F = im[i[0], i[1]]
 lb = N.distance_transform_edt(~N.binary_erosion(B, iterations=2), return_distances=False, return_indices=True); P = im[lb[0], lb[1]]; D = F - P; a = np.clip(((im - P) * D).sum(2) / np.maximum((D * D).sum(2), 60), 0, 1)

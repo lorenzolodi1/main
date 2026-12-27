@@ -63,15 +63,17 @@ Remove the flag patch on the sleeve and every piece of writing on the coat: repl
 
 ## 2. Alda, Thief of the Index
 
-Artwork scelto: `game/art2d/alda.jpg`, già nella pagina Character. Creato con Nano Banana 3 su Higgsfield, 4K, 9:16, artwork di Rigo pulito come allegato.
+Artwork scelto: `game/art2d/alda.jpg`, già nella pagina Character. Creato su Higgsfield con GPT Image 2.6 (Sunburst, `gpt_image_2_6`), qualità high, 4K, 9:16: 3,25 crediti a immagine. Nano Banana 3 va bene per ritoccare, non per creare: capisce il design ma lo stile esce povero. La qualità max costa 12 crediti e non si nota la differenza.
 
-Metodo che ha funzionato, da ripetere per i prossimi: non "usa questo stile", ma **sostituisci il personaggio in questa illustrazione**. Con il solo riferimento di stile usciva un disegno più realistico e marrone. Inizio del prompt:
+Metodo per i prossimi, **una sola immagine per passaggio**:
 
-```
-Replace the character in this illustration with a different character, while keeping the rendering technique of this exact illustration unchanged: Japanese anime character art, thin confident black ink contours, huge areas of solid pure black with a few hard-edged highlights, two-tone cel shading with crisp edges, sparse dry-brush hatching, neutral cool blacks and greys, clean bone beige, one saturated accent color. Same youthful anime face construction as in this picture: soft small face, tiny nose, small closed mouth, very large eyes with ringed irises, strands of hair falling over the eyes. Same elongated fashion proportions and same loose oversized volumes in the clothes. No watercolor washes, no brown tint, no realistic adult face, no soft gradients. The new character replaces him completely, with no red anywhere, no scarf, no raincoat, no tally marks, no pole weapon.
-```
+1. Allegati: l'artwork di Alda come esempio di ricchezza e tratto, un ritaglio di stoffa di Rigo come esempio di pennellata (solo stoffa, così non copia la posa).
+2. Descrizione del vestito a strati: una fodera con un disegno a mano fitto, un capo rifatto con un altro materiale e cuciture grosse, una cintura con 3-4 oggetti personali, un accessorio lunghissimo nel colore del personaggio, grandi zone nere vuote intorno.
+3. Posa sempre diversa dai personaggi già fatti, con un'azione precisa. Dire quale lato guarda, dove sta l'arma e che non è un appoggio.
+4. Frasi fisse: `clean, readable and elegant, not ragged`, `no brown wash, no overall grime, no torn clothes`, `mostly pure solid black with few, thin, irregular dry-brush strokes of dark grey`, `Whole figure from hair to boots and the whole weapon inside the frame with a margin on every side. Flat pure white background, no shadow on the ground, no readable text, no logo.`
+5. Evitare spalle scoperte, gonne o calze strappate: il filtro blocca l'immagine.
 
-Segue la descrizione del personaggio, poi la posa e: `Full body from hair to boots inside the frame with a small margin, flat pure white background, no shadow on the ground, no text, no letters.`
+Pose già usate: Rigo in piedi appoggiato all'arma, girato a sinistra. Alda in affondo, registro aperto, penna sollevata, girata a destra.
 
 
 Chi è: 19 anni, la migliore apprendista dell'Ufficio. Copia la mano del Correttore da undici anni. All'esame finale ha cancellato un nome in quattro secondi: era sua sorella. Da quaranta minuti ha rubato l'Indice. Più impara e meno sente, e tiene un diario di quello che dovrebbe provare.
