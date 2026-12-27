@@ -84,8 +84,8 @@ Midjourney, un personaggio alla volta: [`midjourney.md`](midjourney.md).
 ## Artwork della pagina Character
 
 1. Immagine verticale, figura intera, sfondo bianco liscio: `game/art2d/<id>.jpg`.
-2. `cd game && python3 -I art2d/cut.py art2d/<id>.jpg packs/art` scontorna, toglie l'ombra a terra e calcola il rilievo per l'effetto 3D.
-3. Correzioni in `art2d/<id>.json`, coordinate da 0 a 1: `drop` toglie, `keep` conserva i bianchi, `near` porta avanti o indietro, `stiff` tiene dritte le armi.
+2. `cd game && python3 -I art2d/cut.py art2d/<id>.jpg packs/art` scontorna, toglie l'ombra a terra e prepara il contorno a puntini. La figura non viene mai deformata.
+3. I bianchi chiusi dentro la figura (ciocche, lame, lucidi) restano sempre. I buchi veri, dove si vede lo sfondo, vanno indicati in `art2d/<id>.json` con `holes`; `python3 -I art2d/cut.py art2d/<id>.jpg <cartella> --holes` elenca i candidati. `drop` toglie un'area a mano. Coordinate da 0 a 1.
 4. Aggiungere il personaggio ad `ART` in `game/src/ui/stand.ts` con la posizione del viso.
 
 Chi non ha ancora l'artwork mostra il modello 3D, con gli stessi gesti. La scheda Garments usa sempre il modello, così si vedono i colori dei costumi.

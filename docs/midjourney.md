@@ -47,7 +47,7 @@ Extract only the sword from this image and redraw it complete, for a 3D modeler:
 
 ### Stato
 
-Artwork scelto: `game/art2d/rigo.jpg`, già nella pagina Character. Da pulire prima del 3D (Nano Banana 3, allegato: artwork):
+Artwork scelto: `game/art2d/rigo.jpg`, già pulito e in 4K, nella pagina Character. Prompt di pulizia usato (Nano Banana 3, allegato: artwork):
 
 ```
 Remove the flag patch on the sleeve and every piece of writing on the coat: replace them with the same plain black vinyl. Remove the red line that floats outside the body. Keep everything else exactly identical: face, hair, pose, colors, line work and framing.
@@ -62,6 +62,17 @@ Remove the flag patch on the sleeve and every piece of writing on the coat: repl
 - Posa: un gesto solo, a metà movimento, ma braccia, gambe e arma intere e staccate dal corpo. Rigo resta il più fermo.
 
 ## 2. Alda, Thief of the Index
+
+Artwork scelto: `game/art2d/alda.jpg`, già nella pagina Character. Creato con Nano Banana 3 su Higgsfield, 4K, 9:16, artwork di Rigo pulito come allegato.
+
+Metodo che ha funzionato, da ripetere per i prossimi: non "usa questo stile", ma **sostituisci il personaggio in questa illustrazione**. Con il solo riferimento di stile usciva un disegno più realistico e marrone. Inizio del prompt:
+
+```
+Replace the character in this illustration with a different character, while keeping the rendering technique of this exact illustration unchanged: Japanese anime character art, thin confident black ink contours, huge areas of solid pure black with a few hard-edged highlights, two-tone cel shading with crisp edges, sparse dry-brush hatching, neutral cool blacks and greys, clean bone beige, one saturated accent color. Same youthful anime face construction as in this picture: soft small face, tiny nose, small closed mouth, very large eyes with ringed irises, strands of hair falling over the eyes. Same elongated fashion proportions and same loose oversized volumes in the clothes. No watercolor washes, no brown tint, no realistic adult face, no soft gradients. The new character replaces him completely, with no red anywhere, no scarf, no raincoat, no tally marks, no pole weapon.
+```
+
+Segue la descrizione del personaggio, poi la posa e: `Full body from hair to boots inside the frame with a small margin, flat pure white background, no shadow on the ground, no text, no letters.`
+
 
 Chi è: 19 anni, la migliore apprendista dell'Ufficio. Copia la mano del Correttore da undici anni. All'esame finale ha cancellato un nome in quattro secondi: era sua sorella. Da quaranta minuti ha rubato l'Indice. Più impara e meno sente, e tiene un diario di quello che dovrebbe provare.
 
