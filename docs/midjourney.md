@@ -45,6 +45,34 @@ Create a character turnaround sheet of this exact character: front view, left si
 Extract only the sword from this image and redraw it complete, for a 3D modeler: front view and side view next to each other, vertical, same length. Keep the same design, proportions and colors. Complete any part hidden by the hand or the coat. No character, no hands, no text, no shadows. Flat colors, clean ink outlines, even neutral light. Plain light grey background. Horizontal 3:2 image.
 ```
 
+### Stato
+
+Artwork scelto: `game/art2d/rigo.jpg`, già nella pagina Character. Da pulire prima del 3D (Nano Banana 3, allegato: artwork):
+
+```
+Remove the flag patch on the sleeve and every piece of writing on the coat: replace them with the same plain black vinyl. Remove the red line that floats outside the body. Keep everything else exactly identical: face, hair, pose, colors, line work and framing.
+```
+
+## Stile comune a tutti
+
+- Style Reference: l'artwork di Rigo (menu Styles sotto la barra, Uploads). Non allegarlo come "Edit with prompt": copierebbe la persona.
+- Peso dello stile: si parte da 100. Se compaiono sciarpa, cappotto o rosso di Rigo, scendere a `--sw 60`. Se il tratto è diverso, salire a `--sw 200`.
+- Sfondo bianco liscio per tutti: serve per lo scontorno.
+- Un solo colore acceso per personaggio, quello del suo elemento. Tutto il resto nero carbone e osso.
+- Posa: un gesto solo, a metà movimento, ma braccia, gambe e arma intere e staccate dal corpo. Rigo resta il più fermo.
+
+## 2. Alda, Thief of the Index
+
+Chi è: 19 anni, la migliore apprendista dell'Ufficio. Copia la mano del Correttore da undici anni. All'esame finale ha cancellato un nome in quattro secondi: era sua sorella. Da quaranta minuti ha rubato l'Indice. Più impara e meno sente, e tiene un diario di quello che dovrebbe provare.
+
+Come si deve vedere: l'opposto di Rigo. Impeccabile, dritta, da ufficio, con pochi punti in cui sta cedendo.
+
+Segni fissi: cappotto da impiegata color carbone con fodera cobalto, mano sinistra col guanto bianco, mano destra nuda con le dita macchiate di blu, nastro da bambina al polso sinistro, l'Indice sotto il braccio, stocco a forma di pennino, una riga d'inchiostro sulla guancia come una lacrima di cui non si è accorta.
+
+```
+Full-body anime character illustration, head to boots inside the frame, eye-level camera, plain white background. A slender 19-year-old woman, the most gifted clerk of a government office that erases people, minutes after stealing its most secret book. Pale ash-silver hair cut at the jaw with a ruler-straight fringe, one side tucked behind her ear, small mole under one eye, grey-blue eyes that are calm, tired and far too attentive, a face that shows almost nothing. A single streak of blue ink runs down her cheek like a tear she has not noticed. She wears a charcoal civil servant's coat, knee length, narrow waist, broad 1940s office shoulders, high collar buttoned to the throat, one button torn off, cobalt blue lining, slightly wet from the rain. Bone-colored blouse cuffs, long dark pleated skirt, black stockings, polished laced boots. Her left hand wears a clean white cotton glove, her right hand is bare, its fingers permanently stained cobalt blue. A frayed child's hair ribbon is tied around her left wrist. Under her left arm she grips a thick old ledger cut loose from its binding, paper strips sticking out, a short broken chain hanging from its spine. Her right hand holds a long thin rapier shaped like a dip pen, split steel nib for a point, black lacquered grip, tarnished silver guard, pointing down and away from her body, the whole weapon visible. She is caught in mid-step, walking past in three-quarter front view, weight on the front foot, coat hem and loose pages lifting behind her, head turned to look straight at the viewer as if checking a name on a list. Arms and legs clearly separated from the body. Precise, cold, quietly coming apart. Fine ink line work, dry brush hatching, muted charcoal and bone tones, cobalt blue as the only bright color --ar 9:16 --s 200 --sw 100 --no text, logo, scenery, shadow, scarf
+```
+
 ## Regole di Midjourney (documentazione ufficiale, dicembre 2026)
 
 Valgono solo per l'artwork. I prompt di editing sono istruzioni normali: lì "no weapon" si può scrivere.

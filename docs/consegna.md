@@ -80,3 +80,12 @@ Tavole da ridisegnare e prompt pronti: [`stile/prompt.md`](stile/prompt.md).
 ## Prompt per i personaggi
 
 Midjourney, un personaggio alla volta: [`midjourney.md`](midjourney.md).
+
+## Artwork della pagina Character
+
+1. Immagine verticale, figura intera, sfondo bianco liscio: `game/art2d/<id>.jpg`.
+2. `cd game && python3 -I art2d/cut.py art2d/<id>.jpg packs/art` scontorna, toglie l'ombra a terra e calcola il rilievo per l'effetto 3D.
+3. Correzioni in `art2d/<id>.json`, coordinate da 0 a 1: `drop` toglie, `keep` conserva i bianchi, `near` porta avanti o indietro, `stiff` tiene dritte le armi.
+4. Aggiungere il personaggio ad `ART` in `game/src/ui/stand.ts` con la posizione del viso.
+
+Chi non ha ancora l'artwork mostra il modello 3D, con gli stessi gesti. La scheda Garments usa sempre il modello, così si vedono i colori dei costumi.
