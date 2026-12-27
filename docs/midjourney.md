@@ -36,7 +36,7 @@ Redraw this exact character as a clean front view for a 3D modeler. Keep the sam
 ### 3. Lato e retro (stessa chat, allegati: artwork e fronte approvato)
 
 ```
-Create a character turnaround sheet of this exact character: front view, left side view, back view, side by side in one image. The front view must match the attached front view. Same height, same A-pose, same outfit in all three, with head, belt and boots aligned on the same horizontal lines. The pale canvas sleeve is always on the character's own left arm: right side of the image in the front view, facing the camera in the left side view, left side of the image in the back view. On the back, the same thin red line runs straight across the raincoat at chest height. Flat colors, clean ink outlines, even neutral light, no shadows, no weapon, no text. Plain light grey background. Horizontal 3:2 image.
+Create a character turnaround sheet of this exact character: front view, left side view, back view, side by side in one image. The front view must match the attached front view. Same height, same A-pose, same outfit in all three, with head, waist and boots aligned on the same horizontal lines. The pale canvas sleeve is always on the character's own left arm: right side of the image in the front view, facing the camera in the left side view, left side of the image in the back view. On the back, the same thin red line runs straight across the raincoat at chest height. Flat colors, clean ink outlines, even neutral light, no shadows, no weapon, no text. Plain light grey background. Horizontal 3:2 image.
 ```
 
 ### 4. Arma (allegato: artwork)
