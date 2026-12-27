@@ -3,7 +3,7 @@ import { Portrait, shot, studio } from './portrait';
 import { pack } from '../core/packs';
 
 /** Painted figures ready for the Character page. Pictures are cut by art2d/cut.py; `head` is where the face is, in 0..1 of the cut picture. */
-export const ART: Record<string, { head: [number, number]; w: number }> = { rigo: { head: [0.54, 0.115], w: 0.76 }, alda: { head: [0.556, 0.165], w: 0.84 } };
+export const ART: Record<string, { head: [number, number]; w: number; low?: number }> = { rigo: { head: [0.54, 0.115], w: 0.76 }, alda: { head: [0.632, 0.16], w: 0.79, low: 0.05 }, bodo: { head: [0.566, 0.123], w: 0.81 } };
 const PAD = 0.075, BODY = 1 / (1 + 2 * PAD); // same margin as cut.py
 const load = async (n: string) => createImageBitmap(new Blob([await pack(`art/${n}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none' });
 /** A flat card seen by a camera that walks around it. `back` puts a layer behind the card: same size when seen from the front, so nothing is ever bent. */
@@ -46,7 +46,7 @@ export class Stand extends Portrait {
     const d = Math.min(this.art ? 3 : 2, devicePixelRatio), h = this.t > 0 || this.held ? H : Math.round(H * 0.62), pw = Math.round(W * d), ph = Math.round(h * d); if (this.cv.width !== pw || this.cv.height !== ph) { this.cv.width = pw; this.cv.height = ph; this.cv.style.height = h + 'px'; }
     const now = [this.t, T.x, T.y, this.kick, pw, ph, this.art?.id].join(); if (this.art && now === this.seen) return; this.seen = now; const c = (this.c2 ??= this.cv.getContext('2d')!), t = ease(this.t), rem = parseFloat(getComputedStyle(document.documentElement).fontSize); c.clearRect(0, 0, pw, ph);
     if (this.art) {
-      const A = this.art, I = ART[A.id], u = A.u, open = Math.min(H * 0.86, W * 0.95 / (A.ar * I.w) * BODY), fig = lerp(H * 0.98, open, t) * (1 + this.kick * 0.035), hs = fig / BODY, ws = hs * A.ar; const top = lerp(H * 0.055, (H - open) * 0.5 + H * 0.005, t);
+      const A = this.art, I = ART[A.id], u = A.u, low = I.low ?? 0, open = Math.min(H * (0.86 - low), W * 0.95 / (A.ar * I.w) * BODY), fig = lerp(H * 0.98, open, t) * (1 + this.kick * 0.035), hs = fig / BODY, ws = hs * A.ar; const top = lerp(H * 0.055, (H - open) * 0.5 + H * (0.005 + low * 0.6), t);
       const px = lerp(I.head[0], 0.5, t), py = lerp(I.head[1] + 0.12, 0.45, t); u.size.value.set(ws, hs); u.piv.value.set(px, py); u.at.value.set(lerp(W * 0.67, W * 0.5, t), top - PAD * BODY * hs + py * hs).add(this.slide.set(T.x * W * 0.1, T.y * H * 0.04)); u.res.value.set(W, h); u.rem.value = rem;
       const { r } = studio(); if (r.domElement.width < pw || r.domElement.height < ph) r.setSize(Math.max(pw, r.domElement.width), Math.max(ph, r.domElement.height), false); const CH = r.domElement.height; r.setViewport(0, 0, pw, ph); r.setScissor(0, 0, pw, ph); r.setScissorTest(true); r.clear(); r.render(this.world, this.cam); c.drawImage(r.domElement, 0, CH - ph, pw, ph, 0, 0, pw, ph); return;
     }

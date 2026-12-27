@@ -73,7 +73,7 @@ Metodo per i prossimi, **una sola immagine per passaggio**:
 4. Frasi fisse: `clean, readable and elegant, not ragged`, `no brown wash, no overall grime, no torn clothes`, `mostly pure solid black with few, thin, irregular dry-brush strokes of dark grey`, `Whole figure from hair to boots and the whole weapon inside the frame with a margin on every side. Flat pure white background, no shadow on the ground, no readable text, no logo.`
 5. Evitare spalle scoperte, gonne o calze strappate: il filtro blocca l'immagine.
 
-Pose già usate: Rigo in piedi appoggiato all'arma, girato a sinistra. Alda in affondo, registro aperto, penna sollevata, girata a destra.
+Pose già usate: Rigo in piedi appoggiato all'arma, girato a sinistra. Alda dritta, gambe incrociate, registro stretto al petto, penna alzata in verticale. Bodo cammina verso di noi, frontale, telaio sulla schiena. **Niente pose da combattimento**: l'affondo di Alda è stato scartato. A metà tra riposo e movimento.
 
 
 Chi è: 19 anni, la migliore apprendista dell'Ufficio. Copia la mano del Correttore da undici anni. All'esame finale ha cancellato un nome in quattro secondi: era sua sorella. Da quaranta minuti ha rubato l'Indice. Più impara e meno sente, e tiene un diario di quello che dovrebbe provare.
@@ -99,3 +99,13 @@ Valgono solo per l'artwork. I prompt di editing sono istruzioni normali: lì "no
 - Uso commerciale: le immagini sono di chi le crea. Sopra 1.000.000 $ di fatturato annuo serve un piano Pro o Mega.
 
 Fonti: [Version](https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version), [Edit Model](https://docs.midjourney.com/hc/en-us/articles/48495453462797-Edit-Model), [No](https://docs.midjourney.com/hc/en-us/articles/32173351982093-No), [Prompt Basics](https://docs.midjourney.com/hc/en-us/articles/32023408776205-Prompt-Basics), [uso commerciale](https://docs.midjourney.com/hc/en-us/articles/27870375276557-Using-Images-Videos-Commercially).
+
+## 3. Bodo, The Leaden Wall
+
+Chi è: 24 anni, fonditore di caratteri. Ha chiesto alla pressa la forza per portare fuori il fratello: ha avuto la forza, e la pressa si è presa il fratello.
+
+Il momento dell'artwork: porta ancora in braccio qualcuno che non c'è più.
+
+Segni fissi: gigante gentile, viso giovane senza barba, bruciatura su guancia e collo, ciocca color rame ossidato, braccio sinistro di piombo fatto di caratteri da stampa con vene verderame, cappotto nero senza maniche con fodera di segni di stampa, grembiule di cuoio, attrezzi da fonditore, telaio di piombo sulla schiena (è il suo scudo), cappottino vuoto e scarpa sinistra. Colore: verderame.
+
+Artwork scelto: `game/art2d/bodo.jpg`, già nella pagina Character. Una sola generazione.
