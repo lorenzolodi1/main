@@ -52,4 +52,12 @@ export function pay(o: Partial<Record<Cur, number>>): boolean {
   if (endless()) return true; const L = Object.entries(o) as [Cur, number][];
   if (L.some(([k, n]) => cur.cur[k] < n)) return false; for (const [k, n] of L) cur.cur[k] -= n; return true;
 }
-export function reset() { cur = fresh(); flush(); }
+/** Browser copy, testing only: the guided opening is over, the party is complete, the first descent is waiting. 'again' marks a save erased on purpose: that one starts from the prologue. */
+export function skipOpening(s: Save, day: number): boolean {
+  if (s.tuto.includes('again') || !OPENING.includes(s.step)) return false;
+  for (const id of ['alda', 'bodo']) { s.chars[id] ??= owned(); if (s.team.length < 3 && !s.team.includes(id)) s.team.push(id); }
+  s.step = 'run1'; for (const x of ['intro', 'hub1', 'caslon1', 'missione1']) if (!s.seen.includes(x)) s.seen.push(x); for (const x of ['roam', 'hub']) if (!s.tuto.includes(x)) s.tuto.push(x);
+  if (s.login.day !== day) s.login = { day, n: s.login.n + 1 }; return true;
+}
+const OPENING = ['start', 'meet_bodo', 'meet_caslon', 'first_pull', 'brief'];
+export function reset() { cur = fresh(); cur.tuto.push('again'); flush(); }

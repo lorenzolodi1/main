@@ -9,8 +9,8 @@ import { Run, type Mode } from './run';
 import { EVIDENCE, NPCS, STEPS } from './data/story';
 import { HOME_AT, spotOf } from './ui/evidence';
 import { CHAR } from './data/characters';
-import { DAILY } from './data/economy';
-import { commit, native, save } from './core/save';
+import { DAILY, TEST_FUNDS } from './data/economy';
+import { commit, native, save, skipOpening } from './core/save';
 import { login, claimable } from './core/quests';
 import { newPity } from './core/gacha';
 import { on } from './core/bus';
@@ -34,11 +34,12 @@ export async function boot(st: Stage) {
   stage = st; const q = new URLSearchParams(location.search);
   on('quest', x => toast(`${icon('quest')} ${esc(x.text)}: done`, 'gold')); on('skin', () => { stale = true; }); on('team', () => { stale = true; });
   if (import.meta.env.DEV && q.has('dev')) { const s = save(); for (const c of Object.keys(CHAR)) s.chars[c] ??= { lvl: 5, dupes: 1 }; s.team = (q.get('team') ?? 'rigo,alda,bodo').split(','); s.step = q.get('step') ?? 'free'; s.cur = { piombini: 9999, pigmento: 9999, carta: 9999, bozze: 99 }; s.tuto = ['roam']; s.login = { day: today(), n: 3 }; }
+  const quick = TEST_FUNDS && !window.ReactNativeWebView && !q.has('dev') && !save().tuto.includes('again'); if (quick && skipOpening(save(), today())) commit();
   $('#boot').remove(); native('ready');
   if (q.has('intro')) await intro(+q.get('intro')!);
   if (q.get('dlg')) await scene(q.get('dlg')!);
   if (q.get('bt')) { const r = await BattleView.run(stage, { team: q.get('team')!.split(',').map(id => ({ id, lvl: 5, dupes: 0 })), foes: q.get('bt')!.split(',').map(id => ({ id, lvl: 2 })) }, THEMES[+(q.get('t') ?? 0)], 3, { boss: q.get('bt') === 'minio' }); await results(r.win, { hero: 'rigo', rows: [['sort', 'Sorts', '+12']] }); return; }
-  if (!q.has('nt')) await title();
+  if (!q.has('nt') && !quick) await title();
   if (!save().seen.includes('intro') && !(import.meta.env.DEV && q.has('dev'))) { await intro(); save().seen.push('intro'); commit(); }
   if (save().step === 'start') await prologue(); await toHub('Galley Alley'); if (q.get('open')) menu(q.get('open')!);
 }

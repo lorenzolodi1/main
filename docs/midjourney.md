@@ -109,3 +109,20 @@ Il momento dell'artwork: porta ancora in braccio qualcuno che non c'è più.
 Segni fissi: gigante gentile, viso giovane senza barba, bruciatura su guancia e collo, ciocca color rame ossidato, braccio sinistro di piombo fatto di caratteri da stampa con vene verderame, cappotto nero senza maniche con fodera di segni di stampa, grembiule di cuoio, attrezzi da fonditore, telaio di piombo sulla schiena (è il suo scudo), cappottino vuoto e scarpa sinistra. Colore: verderame.
 
 Artwork scelto: `game/art2d/bodo.jpg`, già nella pagina Character. Una sola generazione.
+
+## Scheda 3D dall'artwork (vale per tutti)
+
+Nano Banana, 4K, orizzontale 3:2, allegato: solo l'artwork. Alla riga DETAILS va la riga del personaggio.
+
+```
+Create a character turnaround sheet of this exact character for a 3D modeler: three full-body views side by side in one image, in this order: front view, left side view, back view. Keep the same face, hair, age, body proportions, outfit and colors as the attached image. Same height in all three views, with head, waist and boots aligned on the same horizontal lines. Eye-level camera, no perspective distortion. The character stands straight in a relaxed A-pose: arms straight, 45 degrees away from the body, open empty hands, fingers slightly apart, legs slightly apart. Remove the weapon and everything the character is holding. Clothes hang still, with no wind, and stay clear of the arms and legs; hair stays close to the head. In the left side view the character faces the left edge of the image. Do not mirror the outfit: whatever is on the character's own left is on the right side of the front view, toward the camera in the left side view, and on the left side of the back view. Do not add new details; complete the hidden back simply, with the same materials. Flat colors, clean ink outlines, even neutral light, no shadows, no highlights, no text. Plain light grey background, wide empty space between the views. Horizontal 3:2 image.
+DETAILS:
+```
+
+- Rigo: `The pale canvas sleeve sewn with red stitches is on his own left arm; his right sleeve is black. The red knitted scarf stays close to the neck, its long ends hanging down the front. The white lock of hair is on his own right side.`
+- Alda: `Her own right arm has the loose linen sleeve with blue stitches; her own left arm has the black sleeve and the white glove with a pale ribbon at the wrist. The black streak in her hair is on her own right side, the blue ink tear under her own left eye. The cape and the blue ribbons hang straight down her back. Remove the ledger and the floating pages.`
+- Bodo: `His own left arm is the huge one made of lead type with green veins; his own right arm is human, with a rolled linen sleeve and a bandaged forearm. Remove the lead frame, chains and shoulder strap from his back, the small green coat and the hanging shoe. The long green cords hang straight down.`
+
+Poi ritagliare le tre viste in tre file. Arma: prompt 4 di Rigo, scrivendo al posto di `the sword` l'oggetto: `the pen rapier` per Alda, `the lead printing frame` per Bodo.
+
+Modello: Meshy, Multi-Image to 3D (fino a 4 viste), posa ad A, 30.000 triangoli, texture senza PBR, poi rigging, esportazione GLB. Consegna: `docs/consegna.md`.

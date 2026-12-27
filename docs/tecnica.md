@@ -51,6 +51,10 @@ Prima di pubblicare sullo store conviene rileggerle con un occhio legale, soprat
 
 In questa edizione ogni valuta è infinita e le ultimate sono sempre cariche. Si spegne tutto da Options → "Endless funds and ultimates" (le ultimate dalla battaglia successiva); il saldo vero resta intatto. **Prima di pubblicare** va messo `TEST_FUNDS = false` in `game/src/data/economy.ts`: toglie anche l'interruttore.
 
+## Versione browser: si parte dal Vicolo
+
+Nel browser il gioco salta titolo, prologo e dialoghi guidati: si apre nel Vicolo con Rigo, Alda e Bodo in squadra, pressa e Margine già aperti e la prima discesa da fare (`skipOpening` in `game/src/core/save.ts`). I progressi più avanzati restano. Per rivedere titolo e prologo: Options → cancella i dati. Nell'app per telefono non cambia nulla. Si spegne insieme a `TEST_FUNDS`.
+
 ## Aggiornare
 
 | Cosa cambia | Comando in `app/` | Sul telefono |
