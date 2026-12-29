@@ -55,20 +55,21 @@ void main(){
  if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; if(q<gone*1.15+.07) o=mix(vec3(1.),rim,.5); }
  gl_FragColor=vec4(o,1.)*alpha; }`;
 const OVS = `
-attribute vec4 onor; attribute vec4 ids; varying vec3 vB; varying float vD,vH; uniform float width,gone; uniform vec2 res;
+attribute vec4 onor; attribute vec4 ids; varying vec3 vB; varying float vD,vH; uniform float width,gone; uniform vec2 res,off;
 #include <common>
 #include <skinning_pars_vertex>
 void main(){ vB=position; mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw;
  vec4 p=m*vec4(position,1.); vec3 n=normalize(mat3(viewMatrix)*mat3(m)*onor.xyz); vec4 v=viewMatrix*vec4(p.xyz,1.); float d=-v.z; float w=width*onor.w*(.72+.5*sin(position.x*31.+position.y*23.+position.z*27.)*.5+.14); 
- vec4 c=projectionMatrix*v; vec2 e=(projectionMatrix*vec4(n,0.)).xy; float el=length(n.xy); e=length(e)>1e-5?normalize(e*res)*smoothstep(.04,.5,el):vec2(0.); c.xy+=e/res*2.*w*c.w; c.z+=(ids.x>199.&&ids.x<201.5?.0028:.00012)*c.w; vH=onor.w<.02?1.:0.; vD=d; gl_Position=c; }`;
+ vec4 c=projectionMatrix*v; vec2 e=(projectionMatrix*vec4(n,0.)).xy; float el=length(n.xy); e=length(e)>1e-5?normalize(e*res)*smoothstep(.04,.5,el):vec2(0.); c.xy+=(e*w+off)/res*2.*c.w; c.z+=(ids.x>199.&&ids.x<201.5?.0028:.00012)*c.w; vH=onor.w<.02?1.:0.; vD=d; gl_Position=c; }`;
 const OFS = `precision highp float; varying vec3 vB; varying float vD,vH; uniform vec3 ink,fog,flashC; uniform vec2 fogR; uniform float gone,alpha,fl; ${FS_COMMON} void main(){ if(vH>.02) discard; if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; } gl_FragColor=vec4(mix(mix(ink,fog,smoothstep(fogR.x,fogR.y,vD)),flashC,fl),1.)*alpha; }`;
 export type U = Record<string, THREE.IUniform>;
 /** Uniforms that belong to a view (light, fog, shadow map): shared by reference between all its characters. */
 export interface ViewU { u: U; o: U; light: Light }
 export function viewU(light = newLight()): ViewU { return { light, u: { lDir: { value: light.dir }, key: { value: light.key }, amb: { value: light.amb }, rim: { value: light.rim }, rimDir: { value: light.rimDir }, ink: { value: light.ink }, fog: { value: light.fog }, fogR: { value: new THREE.Vector2(1e3, 2e3) }, dotS: { value: 2 }, time: { value: 0 }, shT: { value: null }, shM: { value: new THREE.Matrix4() }, shOn: { value: 0 }, hatch: { value: 1 }, lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, lampC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) } }, o: { width: { value: 2.2 }, res: { value: new THREE.Vector2(1, 1) } } }; }
+const NIL = new THREE.Vector2();
 export function inkMats(v: ViewU, pal: THREE.Texture, face: THREE.Texture, headC: THREE.Vector3) {
   const own: U = { pal: { value: pal }, face: { value: face }, headC: { value: headC }, gone: { value: 0 }, dim: { value: 0 }, alpha: { value: 1 }, emi: { value: 0 }, flash: { value: new THREE.Vector4(1, 1, 1, 0) }, tint: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const main = new THREE.ShaderMaterial({ uniforms: { ...v.u, ...own }, vertexShader: VS, fragmentShader: FS, side: THREE.FrontSide });
-  const line = new THREE.ShaderMaterial({ uniforms: { ...v.o, ink: v.u.ink, fog: v.u.fog, fogR: v.u.fogR, gone: own.gone, alpha: own.alpha, flashC: { value: new THREE.Color(1, 1, 1) }, fl: { value: 0 } }, vertexShader: OVS, fragmentShader: OFS, side: THREE.BackSide });
+  const line = new THREE.ShaderMaterial({ uniforms: { ...v.o, off: { value: NIL }, ink: v.u.ink, fog: v.u.fog, fogR: v.u.fogR, gone: own.gone, alpha: own.alpha, flashC: { value: new THREE.Color(1, 1, 1) }, fl: { value: 0 } }, vertexShader: OVS, fragmentShader: OFS, side: THREE.BackSide });
   return { main, line, own };
 }

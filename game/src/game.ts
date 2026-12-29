@@ -16,9 +16,9 @@ import { newPity } from './core/gacha';
 import { on } from './core/bus';
 import { gameDay, today } from './core/clock';
 import { rng } from './core/rng';
-import { $, astrolabe, el, esc, icon, ransom, tap, toast, wait, wipe } from './ui/dom';
+import { $, astrolabe, el, esc, icon, ransom, tap, loading, toast, wait, wipe } from './ui/dom';
 import { depth, screen, sheet } from './ui/nav';
-import { Portrait } from './ui/portrait';
+import { Portrait, warmStudio } from './ui/portrait';
 import { scene, talk } from './ui/dialog';
 import { intro } from './ui/intro';
 import { openGacha, openAtelier } from './ui/gacha';
@@ -45,7 +45,7 @@ export async function boot(st: Stage) {
 }
 async function title() {
   const T = save().team, s = screen(`${astrolabe()}<div class="slab2"></div><div class="slab"></div><div class="logo">${ransom('Errata', { cls: 'pop', bare: 0 })}</div><div class="sub">There is never a body. There was never anyone.</div><div class="go">${ransom('Tap', { bare: 1 })}</div><div class="ver">${esc(window.__ERRATA_BOOT__?.build ?? 'web')} · day ${gameDay() + 1}</div>`, 'title dots', { back: false });
-  const p = new Portrait('bust', 'hero'); s.el.querySelector('.slab')!.after(p.cv); void p.set(T[0], { expr: 'smirk' }); await new Promise<void>(r => s.el.addEventListener('click', () => r(), { once: true })); music('title'); sfx('enter'); volumes(); p.setExpr('shout'); await wait(380); p.stop(); s.close();
+  const p = new Portrait('bust', 'hero'); p.cast = { x: 0.16, y: 0.1, col: '#120d14' }; s.el.querySelector('.slab')!.after(p.cv); void p.set(T[0], { expr: 'smirk' }); await new Promise<void>(r => s.el.addEventListener('click', () => r(), { once: true })); music('title'); sfx('enter'); volumes(); p.setExpr('shout'); await wait(380); p.stop(); s.close();
 }
 // ------------------------------------------------ prologo: si combatte entro il primo minuto
 async function prologue() {
@@ -57,11 +57,11 @@ async function prologue() {
 // ------------------------------------------------ Vicolo
 let stale = false;
 async function toHub(word = '') {
-  await wipe(async () => {
-    ui?.unmount(); const S = save(), P: Parameters<typeof Hub.make>[2] = [{ id: 'bodo', fig: 'bodo', x: -1.9, z: 5.2 }, { id: 'alda', fig: 'alda', x: 1.9, z: 1.6, flip: true }, { id: 'caslon', fig: 'caslon', x: -2.1, z: -5.6 }, { id: 'nerina', fig: 'npc_nerina', x: -3.1, z: 1.9 }, { id: 'tullio', fig: 'npc_tullio', x: 3.2, z: 3.2, flip: true }, { id: 'livia', fig: 'npc_livia', x: 3.2, z: 7, flip: true }, { id: 'pia', fig: 'npc_pia', x: -1, z: -1.6 }, { id: 'osvaldo', fig: 'npc_osvaldo', x: -3.3, z: -2.4 }, { id: 'gatto', fig: 'npc_gatto', x: 1.7, z: -4.3 }];
+  const build = async () => {
+    ui?.unmount(); stage.drop(); hub = undefined; const S = save(), P: Parameters<typeof Hub.make>[2] = [{ id: 'bodo', fig: 'bodo', x: -1.9, z: 5.2 }, { id: 'alda', fig: 'alda', x: 1.9, z: 1.6, flip: true }, { id: 'caslon', fig: 'caslon', x: -2.1, z: -5.6 }, { id: 'nerina', fig: 'npc_nerina', x: -3.1, z: 1.9 }, { id: 'tullio', fig: 'npc_tullio', x: 3.2, z: 3.2, flip: true }, { id: 'livia', fig: 'npc_livia', x: 3.2, z: 7, flip: true }, { id: 'pia', fig: 'npc_pia', x: -1, z: -1.6 }, { id: 'osvaldo', fig: 'npc_osvaldo', x: -3.3, z: -2.4 }, { id: 'gatto', fig: 'npc_gatto', x: 1.7, z: -4.3 }];
     const ex = Object.keys(S.chars).filter(c => !['rigo', 'alda', 'bodo', 'caslon'].includes(c) && c !== S.team[0]), r = rng(gameDay() * 7 + S.runs); for (const [x, z] of [[-3.3, 7.6], [2.9, -1.4]]) if (ex.length) { const c = ex.splice(Math.floor(r() * ex.length), 1)[0]; P.push({ id: c, fig: c, x, z, flip: x > 0 }); }
-    const list = P.filter(p => p.id !== S.team[0] && !(p.id === 'alda' && S.team[0] === 'alda')); hub = await Hub.make(stage, S.team[0], list); stale = false; stage.set(hub); spots(list.map(l => l.id)); refresh(); music('hub');
-  }, word);
+    const list = P.filter(p => p.id !== S.team[0] && !(p.id === 'alda' && S.team[0] === 'alda')); hub = await Hub.make(stage, S.team[0], list); stale = false; stage.set(hub); spots(list.map(l => l.id)); refresh(); music('hub'); await warmStudio();
+  }; await (word ? loading(word, build) : wipe(build));
   const L = login(); if (L) await stampLogin(L); if (save().step === 'meet_bodo' && !save().tuto.includes('hub')) { save().tuto.push('hub'); commit(); toast('Drag to walk. Tap whoever you want to meet.'); }
 }
 const npcName = (id: string) => CHAR[id]?.name ?? NPCS.find(n => n.id === id)!.name.split(',')[0];

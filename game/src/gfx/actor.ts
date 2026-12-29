@@ -82,5 +82,6 @@ export class Trail {
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < sub; j++) { const u = j / sub, A = at(i - 1), B = at(i), C = at(i + 1), D = at(i + 2), age = (B.t + (C.t - B.t) * u) / this.life; for (const e of ['a', 'b'] as const) { const o = k * 6 + (e === 'a' ? 0 : 3); P[o] = cr(A[e].x, B[e].x, C[e].x, D[e].x, u); P[o + 1] = cr(A[e].y, B[e].y, C[e].y, D[e].y, u); P[o + 2] = cr(A[e].z, B[e].z, C[e].z, D[e].z, u); } W.set([age, 0, age, 1], k * 4); k++; }
     this.mesh.geometry.setDrawRange(0, (k - 1) * 6); this.P.needsUpdate = this.W.needsUpdate = true;
   }
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
+  private static kept = false; /** the first one leaves its shader behind for the others */
+  dispose() { this.mesh.geometry.dispose(); if (Trail.kept) (this.mesh.material as THREE.Material).dispose(); Trail.kept = true; this.mesh.removeFromParent(); }
 }

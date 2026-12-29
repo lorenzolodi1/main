@@ -13,7 +13,7 @@ import { commit, pay, save } from './core/save';
 import { eventOn } from './core/clock';
 import { track } from './core/quests';
 import { pick, rng, type Rng } from './core/rng';
-import { $, $$, astrolabe, banner, el, esc, icon, ransom, tap, toast, wait, wipe } from './ui/dom';
+import { $, $$, astrolabe, banner, el, esc, icon, ransom, tap, loading, toast, wait, wipe } from './ui/dom';
 import { screen } from './ui/nav';
 import { face } from './ui/portrait';
 import { scene, talk } from './ui/dialog';
@@ -44,15 +44,15 @@ export class Run {
   give(o: Partial<Record<Cur, number>>, quiet = true): string[] { const out: string[] = []; for (const k in o) { const c = k as Cur, v = (o[c] ?? 0) * (c === 'piombini' && eventOn('doppio') ? 2 : c === 'pigmento' && eventOn('pigmento') ? 2 : 1); this.loot[c] += v; save().cur[c] += v; if (v) out.push(`${icon(CUR[c].icon)} ${CUR[c].name} +${v}`); } commit(); if (!quiet && out.length) toast(out.join(' &nbsp; '), 'gold'); return out; }
   // ------------------------------------------------ stanze
   private async enter(kind: RoomKind) {
-    await wipe(async () => {
-      this.ui?.unmount(); this.path[this.i] = kind; const th = THEMES[(this.theme + (this.i >= 3 && this.mode === 'free' ? 1 : 0)) % 4], sd = this.seed + this.i * 977, room = this.room = await Room.make(this.stage, this.team[0], sd, kind, th); music('margine'); const R = rng(sd + 5);
+    const first = this.i === 0, build = async () => {
+      this.ui?.unmount(); if (first) this.stage.drop(); this.path[this.i] = kind; const th = THEMES[(this.theme + (this.i >= 3 && this.mode === 'free' ? 1 : 0)) % 4], sd = this.seed + this.i * 977, room = this.room = await Room.make(this.stage, this.team[0], sd, kind, th); music('margine'); const R = rng(sd + 5);
       if (kind === 'fight' || kind === 'elite') { const G = this.groups(kind, R); for (const [j, g] of G.entries()) { const F = room.plan.foes, [x, z] = F[G.length === 1 ? F.length - 1 : j === 0 ? 0 : F.length - 1]; await room.addFoe(g, x, z, g.some(k => k === 'capolettera' || k === 'legame')); } const [x, z] = room.plan.chest; this.chest(room, x, z); }
       else if (kind === 'boss') await room.addFoe(['minio'], 0, -6.4, true);
       else { const w = room.walk[1], x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2 - 1.2; if (kind === 'event') { const e = pick(R, EVENTS), a = await room.addActor(e.fig, x, z); const sp = { id: 'ev', label: 'Listen', icon: 'talk', x, z, r: 1.3, h: a.h, actor: a, hot: true, act: () => void this.event(e, sp) }; room.spots.push(sp); room.solid.push({ x, z, r: 0.4 }); } else this.prop(room, kind, x, z); }
       if (kind !== 'boss' && this.mode !== 'run1' && R() < 0.6) leave(room, room.plan.ev[0], room.plan.ev[1], R());
       if (kind !== 'fight' && kind !== 'elite' && kind !== 'boss') this.open(); else this.shut(room);
       room.onTouch = (f, a) => void this.fight(f, a); this.stage.set(room); this.hud();
-    }, this.i === 0 ? (this.mode === 'boss' ? 'The Struck District' : 'Into the Margin') : KIND[kind].name);
+    }; if (first) await loading(this.mode === 'boss' ? 'The Struck District' : 'Into the Margin', build); else await wipe(build, KIND[kind].name);
     if (this.i === 0 && !save().tuto.includes('roam')) { save().tuto.push('roam'); commit(); await wait(300); this.tip('Drag to move. A quick swipe is a dash: strike an Erratum while dashing and you attack first.'); }
   }
   private tip(t: string) { const e = el(`<div style="position:absolute;left:.5rem;right:.5rem;bottom:calc(var(--sb) + 2.2rem);pointer-events:none;z-index:6"><div class="row" style="font-size:.46rem">${esc(t)}</div></div>`); this.ui.el.append(e); setTimeout(() => e.remove(), 7000); }

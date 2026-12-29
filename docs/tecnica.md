@@ -83,3 +83,15 @@ Se cambia la parte nativa, aumentare `runtimeVersion` in `app/app.json`: impedis
 
 - Progetto Expo: `@lorenzoridos-team/errata`, canale `preview`
 - Pagina della prima build: https://expo.dev/accounts/lorenzoridos-team/projects/errata/builds/cefdf302-ebcb-4a39-8d43-f8242b6d6d1c
+
+## Passaggi pesanti: una cosa alla volta
+
+Gli scatti nascevano quasi sempre da più lavori nello stesso istante. Le regole:
+
+- **Caricamento vero tra Vicolo e Margine** (`loading` in `src/ui/dom.ts`): foglio opaco, il vecchio mondo viene liberato prima di costruire il nuovo (`stage.drop`), gli shader si preparano sotto (`stage.ready`), e il foglio si alza solo quando i fotogrammi sono tornati regolari (`stage.settle`).
+- **Pagine piene**: il mondo smette di essere disegnato appena la pagina si apre (`solid` in `src/ui/nav.ts`); il personaggio 3D del menu entra dopo la pagina, non insieme.
+- **Volti nelle griglie**: già fotografati in `packs/faces.bin`. Dopo aver cambiato un modello: dev server acceso, poi `node tools/faces3d.cjs`. Dal vivo si fotografano solo i costumi.
+- **Fine di una Ultimate**: sotto il lampo si chiude il video, torna la battaglia, si aspetta che sia regolare; solo allora il lampo si alza e partono i colpi.
+- **Shader**: il primo corpo di ogni vista lascia i suoi materiali, così three non li ricompila a ogni cambio di scena.
+- **Rumore d'inchiostro**: stampato una volta in una texture (`printPlate`), non ricalcolato per ogni pixel.
+- Niente `filter` CSS sopra un canvas animato: ombra e buio si disegnano dentro il canvas (`cast`, `dark` in `portrait.ts`).

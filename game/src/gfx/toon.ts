@@ -7,9 +7,16 @@ THREE.ColorManagement.enabled = false; // lavoriamo direttamente in sRGB: i colo
 export const U: Record<string, THREE.IUniform> & { time: { value: number }; dot: { value: number }; fog: { value: THREE.Color }; fogR: { value: THREE.Vector2 }; hero: { value: THREE.Vector3 } } = { time: { value: 0 }, dot: { value: 6 }, fog: { value: new THREE.Color(BONE) }, fogR: { value: new THREE.Vector2(16, 34) }, hero: { value: new THREE.Vector3() }, sun: { value: new THREE.Vector3(0.55, 0.75, 0.42).normalize() }, shade: { value: new THREE.Color('#1a0e2c') }, lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, lampC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) }, wKey: { value: new THREE.Color('#b9a8c4') }, wAmb: { value: new THREE.Color('#3a2c4c') }, stain: { value: 0.3 }, stainC: { value: new THREE.Color('#1a0710') }, shT: { value: null }, shM: { value: new THREE.Matrix4() }, shOn: { value: 0 }, lDir: { value: new THREE.Vector3(-0.42, 0.62, 0.72) } };
 
 export const NOISE = `float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=p.x*(p.y+33.33)+p.y*(p.x+33.33); return fract((p.x+p.y)*p.x); } float n2(vec2 x){ vec2 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); } float fbm(vec2 p){ return n2(p)*.5+n2(p*2.1+7.)*.28+n2(p*4.3+3.)*.15+n2(p*9.1)*.07; }`;
+/** The same noise printed once, on a plate of 1024 dots, instead of worked out four times over for every point of the screen. Good for -12..20, mirrored beyond. */
+export const PLATE = { value: null as THREE.Texture | null };
+const LOOK = NOISE.replace(/float fbm\(vec2 p\)\{.*$/s, 'uniform sampler2D plate; float fbm(vec2 p){ return texture2D(plate,(p+12.)/32.).r; }');
+export function printPlate(r: THREE.WebGLRenderer) {
+  const t = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, format: THREE.RedFormat, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }), g = new THREE.PlaneGeometry(2, 2), m = new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `precision highp float; varying vec2 v; ${NOISE} void main(){ gl_FragColor=vec4(fbm(v*32.-12.),0.,0.,1.); }` });
+  const s = new THREE.Scene(); s.add(new THREE.Mesh(g, m)); r.setRenderTarget(t); r.render(s, new THREE.Camera()); r.setRenderTarget(null); g.dispose(); m.dispose(); PLATE.value = t.texture;
+}
 /** World ink: hard light, true cast shadows, lamps in posterised pools, hatching where the light fails. */
 export const toonMat = () => new THREE.ShaderMaterial({
-  uniforms: { ...U, sheet: { value: sheet() } },
+  uniforms: { ...U, sheet: { value: sheet() }, plate: PLATE },
   vertexShader: `#ifdef USE_INSTANCING
 #define IM instanceMatrix
 #else
@@ -17,7 +24,7 @@ export const toonMat = () => new THREE.ShaderMaterial({
 #endif
 attribute vec4 tint; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform float time; uniform mat4 shM;
     void main(){ vC=tint; vUv=uv; vN=normalize(mat3(modelMatrix*IM)*normal); vec4 w=modelMatrix*IM*vec4(position,1.); w.x+=tint.a*sin(time*1.7+w.z*1.3+w.y)*.16; w.z+=tint.a*cos(time*1.3+w.x)*.1; vW=w.xyz; vS=shM*vec4(w.xyz+vN*.03,1.); gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `precision highp float; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform sampler2D sheet,shT; uniform vec3 lDir,fog,shade,hero,wKey,wAmb,stainC; uniform vec2 fogR; uniform float dot,shOn,stain,time; uniform vec4 lamps[8]; uniform vec3 lampC[8]; ${NOISE}
+  fragmentShader: `precision highp float; varying vec4 vC; varying vec2 vUv; varying vec3 vN,vW; varying vec4 vS; uniform sampler2D sheet,shT; uniform vec3 lDir,fog,shade,hero,wKey,wAmb,stainC; uniform vec2 fogR; uniform float dot,shOn,stain,time; uniform vec4 lamps[8]; uniform vec3 lampC[8]; ${LOOK}
     float shad(){ if(shOn<.5) return 1.; vec3 q=vS.xyz/vS.w*.5+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.) return 1.; float s=0.; vec2 t=vec2(1./float(textureSize(shT,0).x)); for(int i=0;i<4;i++){ vec2 o=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5)*t; s+=step(q.z-.002,texture2D(shT,q.xy+o).r); } return smoothstep(.2,.8,s*.25); }
     void main(){ vec3 N=normalize(vN); vec3 b=vC.rgb*texture2D(sheet,vUv).rgb,b0=b; vec2 g=N.y>.5?vW.xz:vec2(vW.x+vW.z,vW.y); float n=fbm(g*.55+3.); b*=.72+.5*n;
       if(stain>.01){ float q=fbm(g*.42+11.); float e=smoothstep(.0,.012,q-(.72-stain*.2)); b=mix(b,stainC,e*(N.y>.5?.92:.6)); }
@@ -154,9 +161,9 @@ export function inkSea(a: string, b: string, c: string, y = -2.2): THREE.Mesh {
 
 /** Doré sky: clouds cut as engraved lines, and over the roofs a clock that stopped at 3:07. */
 export function engravedSky(o: { ink: string; pale: string; moon: string; dir?: [number, number, number]; size?: number }): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(48, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, a: { value: new THREE.Color(o.ink) }, b: { value: new THREE.Color(o.pale) }, c: { value: new THREE.Color(o.moon) }, md: { value: new THREE.Vector3(...(o.dir ?? [0.35, 0.34, -1])).normalize() }, ms: { value: o.size ?? 0.2 } },
+  const m = new THREE.Mesh(new THREE.SphereGeometry(48, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, plate: PLATE, a: { value: new THREE.Color(o.ink) }, b: { value: new THREE.Color(o.pale) }, c: { value: new THREE.Color(o.moon) }, md: { value: new THREE.Vector3(...(o.dir ?? [0.35, 0.34, -1])).normalize() }, ms: { value: o.size ?? 0.2 } },
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 a,b,c,md,fog; uniform float time,ms; ${NOISE}
+    fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 a,b,c,md,fog; uniform float time,ms; ${LOOK}
       float hand(vec2 p,float an,float l,float w){ vec2 d=vec2(sin(an),cos(an)); float t=dot(p,d); float s=abs(p.x*d.y-p.y*d.x); return step(0.,t+.08)*step(t,l)*step(s,w*(1.-t/l*.7)); }
       void main(){ vec3 d=normalize(vD); float el=d.y; vec2 uv=vec2(atan(d.x,-d.z)*2.2,el*3.4); vec3 rx=normalize(cross(vec3(0.,1.,0.),md)),ry=cross(md,rx); vec2 q=vec2(dot(d,rx),dot(d,ry))/ms*(dot(d,md)>0.?1.:99.); q.x=-q.x; float r=length(q);
       float cl=fbm(vec2(uv.x*1.3+time*.012,uv.y*2.6)+fbm(uv*1.7)*1.4); float glow=exp(-r*.42)*.55; float v=cl*.95-.18+glow-smoothstep(.1,.9,el)*.22;

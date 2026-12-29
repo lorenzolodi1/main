@@ -2,6 +2,7 @@ import { $, $$, astrolabe, el, elIcon, esc, icon, ransom, stars, tap, toast, wai
 import { screen, sheet } from './nav';
 import { face, Portrait } from './portrait';
 import { Stand } from './stand';
+import { loadChara } from '../chara/store';
 import { skinCard, wallet, refreshWallet } from './gacha';
 import { CHAR, CHARS, ELEMENTS, moveDesc, ROLES } from '../data/characters';
 import { CUR, DAILY, GACHA, LEVEL, SHOP, TEST_FUNDS, type Cur } from '../data/economy';
@@ -23,7 +24,9 @@ export const newsCount = () => RELEASES.filter(r => r.scene && r.day <= gameDay(
 export function openMenu(go: (k: string) => void, o: { gacha: boolean }) {
   const n = newsCount(), I: [string, string, string, string, boolean][] = [['gacha', 'The Press', 'Bring someone back', 'Abril Fatface', o.gacha], ['roster', 'The Struck', 'Levels and garments', 'Anton', true], ['team', 'Party', 'Who goes down', 'Grenze', true], ['atelier', 'Atelier', 'No garment twice', 'Abril Fatface', o.gacha], ['shop', 'Stationer', 'Nerina\'s counter', 'Anton', true], ['journal', 'Gazette', 'Story, days, errands', 'Grenze', true], ['options', 'Options', 'Sound, picture, pace', 'Special Elite', true]];
   const s = screen(`${astrolabe()}<div class="m1"></div><div class="m2"></div><nav>${I.map(([k, t, d, f, ok], i) => `<button data-k="${k}" style="--i:${i};--f:'${f}'" class="${f.slice(0, 2)}" ${ok ? '' : 'disabled'}><b>${t}</b><small>${d}</small>${k === 'journal' && n ? `<em>${n}</em>` : ''}</button>`).join('')}</nav>${wallet('piombini', 'pigmento', 'carta', 'bozze')}`, 'menu', { back: true });
-  const p = new Portrait('knee', 'mpor'); $('.m2', s.el).after(p.cv); const T = save().team; void p.set(T[Math.floor(Math.random() * T.length)], { expr: 'smirk', flip: true }); $$('nav button', s.el).forEach(b => tap(b, async () => { b.classList.add('sel'); await wait(170); s.close(); go(b.dataset.k!); }, 'enter'));
+  const p = new Portrait('knee', 'mpor'); p.cast = { x: -0.2, y: 0, col: '#e5342b' }; $('.m2', s.el).after(p.cv); const T = save().team, who = T[Math.floor(Math.random() * T.length)]; void loadChara(who).catch(() => {});
+  void wait(330).then(async () => { if (s.el.matches('.bye') || !s.el.isConnected) return; p.cv.style.opacity = '0'; await p.set(who, { expr: 'smirk', flip: true }); p.cv.style.opacity = ''; p.cv.animate([{ transform: 'translateX(1.6rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.12,.9,.2,1)' }); }); // first the page, then the person: never both in the same frames
+  $$('nav button', s.el).forEach(b => tap(b, async () => { b.classList.add('sel'); await wait(170); s.close(); go(b.dataset.k!); }, 'enter'));
 }
 // ------------------------------------------------ personaggi
 /** From one book to the other without going back to the street: the new screen slides over the old one. */
@@ -64,7 +67,7 @@ export function mark(id: string) { if (!save().seen.includes(id)) { save().seen.
 export function openTeam() {
   let T = [...save().team]; const L = owned().map(c => c.id); const s = screen(`<div class="slots"></div><div class="body tb"><div class="rgrid">${L.map((i, k) => card(i, k)).join('')}</div></div>${swap('The Struck')}`, 'team dots', { title: 'Party', back: () => { if (keep()) s.close(); } }); fill(s.el);
   const keep = () => { if (!T.length) { toast('Someone has to go', 'red'); return false; } save().team = T; commit(); emit('team'); return true; }; tap($('.swp', s.el), () => { if (keep()) { openRoster(); s.close(); } }, 'page');
-  const paint = () => { const h = $('.slots', s.el); h.innerHTML = [0, 1, 2].map(i => { const c = CHAR[T[i]]; return `<button class="slot ${c ? '' : 'empty'}" data-n="${i}" style="--ec:${c ? ELEMENTS[c.el].col : '#4b3f4e'}">${c ? `<b>${esc(c.name)}</b><small>${ROLES[c.role].name}</small>` : '<b>Empty</b>'}</button>`; }).join(''); $$('.slot', h).forEach((b, i) => { if (T[i]) { const p = new Portrait('knee', ''); b.prepend(p.cv); void p.set(T[i]); } tap(b, () => { if (T.length > 1 || !T[i]) { T.splice(i, 1); paint(); } else toast('Someone has to go', 'red'); }); }); $$('.rc', s.el).forEach(b => b.classList.toggle('in', T.includes(b.dataset.i!))); };
+  const paint = () => { const h = $('.slots', s.el); h.innerHTML = [0, 1, 2].map(i => { const c = CHAR[T[i]]; return `<button class="slot ${c ? '' : 'empty'}" data-n="${i}" style="--ec:${c ? ELEMENTS[c.el].col : '#4b3f4e'}">${c ? `<b>${esc(c.name)}</b><small>${ROLES[c.role].name}</small>` : '<b>Empty</b>'}</button>`; }).join(''); $$('.slot', h).forEach((b, i) => { if (T[i]) { const p = new Portrait('knee', ''); b.prepend(p.cv); const id = T[i]; void wait(first ? 330 + i * 170 : 0).then(() => { if (p.cv.isConnected && !s.el.matches('.bye')) void p.set(id); }); } tap(b, () => { if (T.length > 1 || !T[i]) { T.splice(i, 1); paint(); } else toast('Someone has to go', 'red'); }); }); $$('.rc', s.el).forEach(b => b.classList.toggle('in', T.includes(b.dataset.i!))); first = false; }; let first = true;
   $$('.rc', s.el).forEach(b => tap(b, () => { const id = b.dataset.i!; if (T.includes(id)) { if (T.length > 1) T = T.filter(x => x !== id); } else if (T.length < 3) T.push(id); else T = [T[0], T[1], id]; paint(); })); paint();
 }
 // ------------------------------------------------ giornale

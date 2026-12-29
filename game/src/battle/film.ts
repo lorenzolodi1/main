@@ -82,6 +82,6 @@ export function light(r: Reel) {
 export async function project(stage: Stage, r: Reel, back: View, top: HTMLElement): Promise<void> {
   light(r); stage.set(r, true); r.white(180, r.film.pal[2]);
   await new Promise<void>(ok => { r.onEnd = ok; const w = document.querySelector('#world')!, sk = () => { if (r.t > 0.4) { r.over = true; w.removeEventListener('pointerdown', sk); ok(); } }; w.addEventListener('pointerdown', sk); });
-  const e = document.createElement('div'); e.style.cssText = `position:absolute;inset:0;background:${r.film.end ?? '#fff'};z-index:3`; top.append(e); void e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in' }).finished.finally(() => e.remove()); buzz('heavy'); stage.set(back, true); r.dispose();
+  const e = document.createElement('div'); e.style.cssText = `position:absolute;inset:0;background:${r.film.end ?? '#fff'};z-index:3`; top.append(e); buzz('heavy'); await new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q))); stage.set(back, true); r.dispose(); await stage.settle(3, 350); void e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in' }).finished.finally(() => e.remove());
 }
 export { Kit };

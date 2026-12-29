@@ -27,8 +27,8 @@ export async function talk(sc: Pick<Scene, 'lines' | 'bg'> & { title?: string },
     if (skip) break; seen.push(l); const [who, ex, text] = l;
     if (who) {
       const isL = who === left; if (isL) { if (idL !== who) { idL = who; void pl.set(figOf(who), { expr: ex, flip: false }); } pl.setExpr(ex); } else { if (idR !== who) { idR = who; R.classList.add('none'); void pr.set(figOf(who), { expr: ex, flip: true }); await wait(60); } pr.setExpr(ex); }
-      L.classList.toggle('none', !idL); R.classList.toggle('none', !idR); L.classList.toggle('off', !isL); R.classList.toggle('off', isL); (isL ? L : R).style.zIndex = '3'; (isL ? R : L).style.zIndex = '2'; nm.innerHTML = ransom(nameOf(who), { cls: 'pop', bare: 0 });
-    } else { L.classList.add('off'); R.classList.add('off'); nm.innerHTML = ''; }
+      L.classList.toggle('none', !idL); R.classList.toggle('none', !idR); L.classList.toggle('off', !isL); R.classList.toggle('off', isL); pl.dark = !isL; pr.dark = isL; (isL ? L : R).style.zIndex = '3'; (isL ? R : L).style.zIndex = '2'; nm.innerHTML = ransom(nameOf(who), { cls: 'pop', bare: 0 });
+    } else { L.classList.add('off'); R.classList.add('off'); pl.dark = pr.dark = true; nm.innerHTML = ''; }
     tx.className = 'tx' + (!who ? ' narr' : ex === 'shout' ? ' shout' : ''); tx.innerHTML = [...text].map(c => `<span>${esc(c)}</span>`).join(''); nx.classList.remove('on');
     if (ex === 'shout') { s.el.animate([{ transform: 'translate(.0rem,0)' }, { transform: 'translate(.14rem,-.1rem)' }, { transform: 'translate(-.12rem,.08rem)' }, { transform: 'none' }], { duration: 220 }); sfx('hit'); }
     const spk = who ? (who === left ? pl : pr) : undefined; (who === left ? pr : pl).talk(false); spk?.talk(true); const sp = [...tx.children]; let i = 0, done = false; adv = () => { done = true; };

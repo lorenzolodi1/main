@@ -78,8 +78,10 @@ export async function slam(e: HTMLElement, card: DOMRect, all: DOMRect): Promise
 /** How long the sheet flies, ms. */
 export const FLY = 300;
 
+/** Two frames: what was just added is really on the screen. */
+const two = () => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 /** Plays it. A tap after the first half second skips. */
-export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = '', set?: HTMLElement): Promise<void> {
+export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = '', set?: HTMLElement, back: () => void | Promise<void> = () => {}): Promise<void> {
   const calm = save().set.calm, box = set ?? el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), frame = box.firstElementChild as HTMLElement, over = box.lastElementChild as HTMLElement, { v } = L;
   if (!set) { frame.append(v); top.append(box); } hush(c.end - 0.4, 0.22);
   const beats = [...c.beats].sort((a, b) => a.at - b.at), hits = [...c.hits].sort((a, b) => a.at - b.at), stops: (() => void)[] = []; let raf = 0, up = 0, skipped = false; const loud = Math.min(1, save().set.sfx);
@@ -100,5 +102,7 @@ export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, co
     const go = () => v.play().then(() => { t0 = performance.now(); f(); }); v.volume = loud; v.muted = !(save().set.sfx > 0); go().catch(() => { v.muted = true; go().catch(fin); }); // sound needs a gesture somewhere before: the signature is one
   });
   if (skipped) for (const s of stops) s();
-  const w = el(`<div style="position:absolute;inset:0;background:${c.flash};z-index:41"></div>`); top.append(w); void w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 420 : 260, easing: 'ease-in' }).finished.finally(() => w.remove()); if (!skipped) buzz('heavy'); box.remove(); L.free();
+  const w = el(`<div style="position:absolute;inset:0;background:${c.flash};z-index:41"></div>`); top.append(w); if (!skipped) buzz('heavy');
+  // behind the flash, one thing at a time: the film goes, the decoder is let go, the battle comes back and runs. Only then the flash lifts
+  await two(); box.remove(); L.free(); await back(); void w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 420 : 260, easing: 'ease-in' }).finished.finally(() => w.remove()); await new Promise(r => setTimeout(r, 150));
 }

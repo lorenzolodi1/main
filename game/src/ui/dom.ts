@@ -54,9 +54,23 @@ export function banner(word: string, chips: string[] = []): Banner {
   const loot = (c: string[]) => { $('.bl', e).innerHTML = c.map((x, i) => `<span style="--i:${i}">${x}</span>`).join(''); if (c.length) due = Math.max(due, performance.now() + 1200 + 200 * c.length); }; loot(chips);
   return { loot, async out() { await wait(Math.max(0, due - performance.now())); e.classList.add('out'); await wait(320); e.remove(); } };
 }
+/** Hands on the 3D world, set by main: this file must not know about it. `ready` sends everything to the GPU, `settle` waits until it runs evenly. */
+export const world = { hold: (_: boolean) => {}, ready: async () => {}, settle: async (_need?: number, _cap?: number) => {} };
+const flush = () => { const q = queue; queue = []; if (q.length) setTimeout(() => q.forEach(f => f()), 300); };
 /** Transizione a strappo: tre lame di carta attraversano lo schermo. `mid` gira quando è tutto coperto.
+ *  The world stands still while the blades cross; behind them it is prepared, drawn, and shown only once it runs.
  *  The word outlives the blades: it stays over the new place for a moment, and only then the promise resolves. */
 export async function wipe(mid: () => void | Promise<void>, word = '') {
-  if (busy) { await mid(); return; } busy = true; sfx('wipe'); const w = el('<div class="wipe"><b></b><b></b><b></b></div>'); $('#app').append(w); await wait(word ? 180 : 330); const b = word ? banner(word) : undefined, t0 = performance.now(); if (b) await wait(150);
-  try { await mid(); } finally { await wait(b ? Math.max(40, 700 - (performance.now() - t0)) : 40); w.classList.add('go'); busy = false; setTimeout(() => w.remove(), 460); const q = queue; queue = []; if (q.length) setTimeout(() => q.forEach(f => f()), 300); if (b) { await wait(620); await b.out(); } }
+  if (busy) { await mid(); return; } busy = true; sfx('wipe'); world.hold(true); const w = el('<div class="wipe"><b></b><b></b><b></b></div>'); $('#app').append(w); await wait(word ? 180 : 330); const b = word ? banner(word) : undefined, t0 = performance.now(); if (b) await wait(150);
+  try { await mid(); await world.ready(); } finally { world.hold(false); await world.settle(3, 500); await wait(b ? Math.max(0, 700 - (performance.now() - t0)) : 0); w.classList.add('go'); busy = false; setTimeout(() => w.remove(), 460); flush(); if (b) { await wait(620); await b.out(); } }
+}
+const TIPS = ['A quick swipe is a dash. Touch an Erratum while dashing and you strike first.', 'Signature Points belong to the whole party. Someone else pays for the one you waste.', 'Hit what they are weak to. When the grey bar is empty they kneel, and their turn comes later.', 'Hold a card in battle to read who is standing there.', 'When one of them kneels, do not kneel with it.', 'Nobody remembers the ones who were struck out. That is how you know there were some.', 'The Glosses you find stay with you until you climb back up. Then someone rubs them out.'];
+let tip = Math.floor(Math.random() * TIPS.length);
+/** A real loading page, for the passages between the Alley and the Margin: one opaque sheet, nothing drawn beneath it. `mid` gets a `step(0..1)` to call as the work advances.
+ *  Everything that moves here is a transform or an opacity: it goes on moving while the page is busy. */
+export async function loading(word: string, mid: (step: (k: number) => void) => Promise<void>) {
+  if (busy) { await mid(() => {}); return; } busy = true; sfx('wipe'); world.hold(true); tip = (tip + 1) % TIPS.length;
+  const e = el(`<div class="load"><div class="lw" style="font-size:${Math.min(1.7, 11 / Math.max(...word.split(' ').map(w => w.length + 1), word.length / 2)).toFixed(2)}rem">${ransom(word, { bare: 0 })}</div><p>${esc(TIPS[tip])}</p><div class="tally">${'<i></i>'.repeat(5)}</div><div class="ln"></div></div>`), T = [...e.querySelectorAll<HTMLElement>('.tally i')], t0 = performance.now(); let lit = 0;
+  const step = (k: number) => { const n = Math.min(5, Math.floor(k * 5 + 0.01)); while (lit < n) T[lit++].classList.add('on'); }; $('#app').append(e); await wait(260);
+  try { step(0.2); await mid(k => step(0.2 + k * 0.4)); step(0.6); await world.ready(); step(0.8); } finally { world.hold(false); await world.settle(6, 1400); await wait(Math.max(0, 1100 - (performance.now() - t0))); step(1); await wait(240); e.classList.add('go'); busy = false; await wait(300); e.remove(); flush(); }
 }

@@ -40,6 +40,7 @@ export const PACKS: Record<string, number> = {
   'cut/rigo.copy.webp': require('./assets/packs/cut_rigo_copy_webp.pk'),
   'cut/rigo.first.webp': require('./assets/packs/cut_rigo_first_webp.pk'),
   'cut/rigo.webm': require('./assets/packs/cut_rigo_webm.pk'),
+  'faces.bin': require('./assets/packs/faces_bin.pk'),
   'music/battle.ogg': require('./assets/packs/music_battle_ogg.pk'),
   'music/boss.ogg': require('./assets/packs/music_boss_ogg.pk'),
   'music/hub.ogg': require('./assets/packs/music_hub_ogg.pk'),

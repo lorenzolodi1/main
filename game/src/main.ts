@@ -3,6 +3,7 @@ import { load, flush, save } from './core/save';
 import { Stage } from './gfx/stage';
 import { boot } from './game';
 import { covered, goBack } from './ui/nav';
+import { world } from './ui/dom';
 import { music, setActive, unlock } from './core/audio';
 /** 1rem = 1/10 della larghezza utile, limitata dall'altezza: niente si rompe da 4:3 a 22:9. */
 function layout() {
@@ -15,6 +16,6 @@ addEventListener('pagehide', flush); document.addEventListener('visibilitychange
 addEventListener('pointerdown', unlock); addEventListener('contextmenu', e => e.preventDefault());
 Object.assign(window, { __errataBack: () => goBack(), __errataActive: (v: boolean) => { setActive(v); if (!v) flush(); }, __errataInsets: (top: number, bottom: number) => { (window.__ERRATA_BOOT__ ??= {}).insets = { top, bottom }; layout(); } });
 await Promise.all(['Anton', 'Abril Fatface', 'Grenze', 'Special Elite', 'Firma', 'Barlow'].flatMap(f => [document.fonts.load(`40px "${f}"`), ...(f === 'Barlow' ? [document.fonts.load('700 40px Barlow')] : [])]));
-const stage = new Stage(document.getElementById('c') as HTMLCanvasElement); stage.cover = covered;
+const stage = new Stage(document.getElementById('c') as HTMLCanvasElement); stage.cover = covered; Object.assign(world, { hold: (v: boolean) => { stage.held = v; }, ready: () => stage.ready(), settle: (n?: number, c?: number) => stage.settle(n, c) });
 if (import.meta.env.DEV) Object.assign(window, { G: { stage, save, music } });
 void boot(stage);
