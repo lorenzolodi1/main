@@ -13,6 +13,7 @@ Le Ultimate sono video pre-renderizzati con sopra la tipografia del gioco. Prima
 5. **Montaggio**: `sh game/tools/cut.sh film.mp4 <id> "<fotogrammi da tenere>"` (con `@0.8` un pezzo rallenta, con `@1.3` accelera) scrive `game/packs/cut/<id>.webm`.
 6. **Suono**: `python3 game/tools/audio/cutmix.py game/packs/cut/<id>.webm "mute:1.285-2.215 hit:2.83:3.9 blast:4.375:6.54"` azzera l'audio dove la battuta deve restare sola (`alone` in `cuts.ts` azzera anche musica ed effetti del gioco) e mette i bass drop su colpo ed esplosione. Ogni voce si cambia da sola con `tools/audio/swap.py`.
 7. **Pagina della firma**: `python3 game/tools/grunge.py game/packs/cut/<id>.webm` ricava dal primo fotogramma la fotocopia sporca in bianco e nero su cui si firma (`<id>.copy.webp`) e l'originale a colori che aspetta sotto (`<id>.first.webp`). Va rifatta ogni volta che cambia il film. Per questo il primo fotogramma deve reggere da solo: personaggio al centro, spazio in alto per nome e citazione, niente di importante nel terzo in basso.
+   Alla firma la fotocopia si strappa nella direzione del dito (`paper` in `cut.ts`) e il film parte sotto la coda dello strappo. Bordo, ombra e foglio si disegnano prima della firma: durante lo strappo solo copie d'immagine, a tre quarti di risoluzione, con il 3D fermo. Non aggiungere lavoro per fotogramma qui.
 8. **Scritte**: nome, onomatopee, battuta (anche spezzata, con il pezzo di voce che la dice), vibrazioni e scosse in `game/src/battle/cuts.ts`, al secondo.
 
 ## Regole di stile

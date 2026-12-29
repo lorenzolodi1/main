@@ -18,7 +18,7 @@ interface Bank { d: Uint8Array<ArrayBuffer>; h: Record<string, [number, number]>
 const banks: Partial<Record<'sfx' | 'voice', Promise<Bank>>> = {};
 function bank(n: 'sfx' | 'voice') { return (banks[n] ??= pack(n + '.bin').then(async d => { const l = new DataView(d.buffer, d.byteOffset).getUint32(0, true), b: Bank = { d, h: JSON.parse(new TextDecoder().decode(d.subarray(4, 4 + l))), at: 4 + l, buf: new Map() }; if (n === 'sfx') for (const k of Object.keys(b.h)) await clip(b, k).catch(() => {}); return b; })); }
 function clip(b: Bank, k: string) { let p = b.buf.get(k); if (!p) { const [o, l] = b.h[k]; b.buf.set(k, (p = ac!.decodeAudioData(b.d.slice(b.at + o, b.at + o + l).buffer))); } return p; }
-export type Sfx = 'tap' | 'back' | 'step' | 'dash' | 'slash' | 'hit' | 'crit' | 'break' | 'heal' | 'buff' | 'debuff' | 'shield' | 'ult' | 'sign' | 'ko' | 'win' | 'lose' | 'roll' | 'r3' | 'r4' | 'r5' | 'page' | 'type' | 'coin' | 'no' | 'enter' | 'turn' | 'charge' | 'wipe' | 'tick' | 'bell' | 'drip' | 'heart' | 'fire' | 'crack' | 'riser' | 'lever' | 'ratchet';
+export type Sfx = 'tap' | 'back' | 'step' | 'dash' | 'slash' | 'hit' | 'crit' | 'break' | 'heal' | 'buff' | 'debuff' | 'shield' | 'ult' | 'sign' | 'ko' | 'win' | 'lose' | 'roll' | 'r3' | 'r4' | 'r5' | 'page' | 'type' | 'coin' | 'no' | 'enter' | 'turn' | 'charge' | 'wipe' | 'tick' | 'bell' | 'drip' | 'heart' | 'fire' | 'crack' | 'riser' | 'lever' | 'ratchet' | 'rip';
 /** What a finger does stays under what the world does. */
 const SOFT: Partial<Record<Sfx, number>> = { tap: 0.36, back: 0.36, no: 0.45 };
 const lastS: Partial<Record<Sfx, number>> = {}, VARY = new Set<Sfx>(['tap', 'step', 'dash', 'slash', 'hit', 'crit', 'page', 'type', 'ratchet', 'crack', 'tick']);

@@ -30,12 +30,36 @@ const pic = (n: string) => { let p = pics.get(n); if (!p) { p = pack(n).then(asy
 export const page = (c: Cut) => Promise.all([pic(c.file.replace('.webm', '.first.webp')), pic(c.file.replace('.webm', '.copy.webp'))]).catch(() => undefined);
 /** How much closer the page is held while it waits for the signature. */
 const NEAR = 1.1, AT = '50% 42%';
-/** The set, standing before anyone signs: colour below, copy above. `open` pulls back, lets the colour in and leaves the film on its first frame. */
+const wob = (seed: number, step: number) => { const v = Array.from({ length: 64 }, (_, i) => { const x = Math.sin((i + 1) * 127.1 + seed * 311.7) * 43758.5; return (x - Math.floor(x)) * 2 - 1; }); return (y: number) => { const k = y / step + 4096, i = Math.floor(k), t = k - i, s = t * t * (3 - 2 * t); return v[i & 63] * (1 - s) + v[(i + 1) & 63] * s; }; };
+/** The tear is drawn at three quarters of the picture: nobody reads grain in half a second, and a slow phone moves half the pixels. */
+const K = 0.75, sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w * K; c.height = h * K; const g = c.getContext('2d')!; g.scale(K, K); return [c, g]; };
+/** The copy as a sheet of paper that rips open the way the finger went. All the drawing is done while the player is still reading: a frame of the tear is three blits and a few scraps. Pixels are those of the picture. */
+function paper(img: HTMLImageElement) {
+  const W = img.naturalWidth, H = img.naturalHeight, [cv, g] = sheet(W, H), V = Math.ceil(Math.hypot(W, H) / 2) + 40, seed = Math.random() * 99, n1 = wob(seed, 210), n2 = wob(seed + 1, 58), n3 = wob(seed + 2, 13), n4 = wob(seed + 3, 34), n5 = wob(seed + 4, 7);
+  const lip: number[] = [], core: number[] = [], N = Math.ceil(V * 2 / 7), Z = 104, SW = 236; for (let i = 0; i <= N; i++) { const y = i * 7 - V; lip.push(Z + n1(y) * 46 + n2(y) * 17 + n3(y) * 6); core.push(9 + 30 * Math.max(0, n4(y) * 0.7 + n2(y + 900) * 0.5 + 0.15) + 5 * n5(y)); } // where the sheet ends, and how much of its white inside shows
+  const [flat, fg] = sheet(W, H), [hole, h] = sheet(SW, V * 2), [edge, e] = sheet(SW, V * 2); fg.drawImage(img, 0, 0, W, H);
+  const side = (c: CanvasRenderingContext2D, o: (i: number) => number, to: number) => { c.beginPath(); for (let i = 0; i <= N; i++) c.lineTo(o(i), i * 7); c.lineTo(to, V * 2); c.lineTo(to, 0); c.closePath(); };
+  side(h, i => lip[i] + core[i], 0); h.fill();
+  e.fillStyle = '#0c080e'; e.globalAlpha = 0.065; for (let d = 30; d > 0; d -= 4) { side(e, i => lip[i] - d, SW); e.fill(); } e.globalAlpha = 1; e.fillStyle = '#efe6d6'; side(e, i => lip[i], SW); e.fill(); // its shadow on the page below, its torn inside
+  e.strokeStyle = 'rgba(120,104,92,.35)'; e.beginPath(); for (let i = 1; i < N; i += 2) { e.moveTo(lip[i] + 2, i * 7); e.lineTo(lip[i] + core[i] * 0.7, i * 7 + 5 * n5(i * 21)); } e.stroke(); e.globalCompositeOperation = 'destination-out'; side(e, i => lip[i] + core[i], SW); e.fill(); e.globalCompositeOperation = 'source-over'; e.strokeStyle = 'rgba(60,48,44,.5)'; e.lineWidth = 1.6; e.beginPath(); for (let i = 0; i <= N; i++) e.lineTo(lip[i] + core[i], i * 7); e.stroke();
+  const bits = Array.from({ length: 5 }, (_, i) => ({ at: 0.12 + i * 0.15, v: n1(i * 97) * V * 0.7, r: 9 + 12 * Math.abs(n2(i * 71)), w: n2(i * 53) * 9, u: 260 + 380 * Math.abs(n4(i * 41)), d: n3(i * 29) * 260 }));
+  const still = img.cloneNode() as HTMLImageElement; still.className = cv.className = 'cutv'; still.alt = ''; for (const x of [flat, hole, edge]) g.drawImage(x, 0, 0); // on the graphics chip before it is needed; the still picture covers it until then
+  return { cv, still, rip(a: number, seen: number, ms: number) {
+    const c = Math.cos(a), s = Math.sin(a), half = Math.abs(c) * W * seen / 2 + Math.abs(s) * H / 2 + 90; let t0 = 0;
+    const f = (t: number) => {
+      t0 ||= t; const q = (t - t0) / ms; if (q >= 1) { cv.remove(); return; } requestAnimationFrame(f); still.remove(); const k = q < 0.5 ? 2.6 * q * q * (1 - 0.46 * q) : 1 - (1 - q) * (1 - q) * 2, x = half * (2 * k - 1), p = k * k, z = 1 + 0.05 * p;
+      g.globalCompositeOperation = 'copy'; g.setTransform(z * K, 0, 0, z * K, (W / 2 + 34 * p * c) * K, (H / 2 + 34 * p * s) * K); g.rotate(0.022 * p); g.drawImage(flat, -W / 2, -H / 2, W, H); // the hand pulls the rest of the sheet along
+      g.setTransform(c * K, s * K, -s * K, c * K, W / 2 * K, H / 2 * K); g.globalCompositeOperation = 'destination-out'; g.drawImage(hole, x - Z, -V, SW, V * 2); g.fillRect(-V * 3, -V, V * 3 + x - Z + 1, V * 2); g.globalCompositeOperation = 'source-over'; g.drawImage(edge, x - Z, -V, SW, V * 2);
+      for (const b of bits) { const u = (k - b.at) / 0.45; if (u <= 0 || u >= 1) continue; const r = b.w * u + b.at * 9, C = Math.cos(r) * b.r, D = Math.sin(r) * b.r, bx = half * (2 * b.at - 1) + b.u * u, by = b.v + b.d * u; g.fillStyle = b.w > 0 ? '#efe6d6' : '#4a4644'; g.beginPath(); g.moveTo(bx - C, by - D); g.lineTo(bx + C * 0.4 + D * 0.8, by + D * 0.4 - C * 0.8); g.lineTo(bx + C, by + D); g.lineTo(bx - D * 0.6, by + C * 0.6); g.fill(); }
+    }; requestAnimationFrame(f);
+  } };
+}
+/** The set, standing before anyone signs: colour below, copy above. `open` rips the copy along the direction of the signature, pulls back and leaves the film on its first frame. */
 export function lay(c: Cut, P: [HTMLImageElement, HTMLImageElement], top: HTMLElement, col: string) {
-  const box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), w = box.firstElementChild as HTMLElement, [first, copy] = P.map(i => { const k = i.cloneNode() as HTMLImageElement; k.className = 'cutv'; k.alt = ''; return k; }); w.append(first, copy); w.style.cssText = `transform:scale(${NEAR});transform-origin:${AT}`; top.append(box);
-  return { box, async open(L: Loaded) {
-    L.v.poster = first.src; copy.before(L.v); const o = { fill: 'both' as const }; copy.animate([{ opacity: 1 }, { opacity: 0.82, offset: 0.18 }, { opacity: 0 }], { ...o, duration: 420, easing: 'ease-in' });
-    const a = w.animate([{ transform: `scale(${NEAR + 0.025})` }, { transform: 'none' }], { ...o, duration: 520, easing: 'cubic-bezier(.3,0,.12,1)' }); void a.finished.then(() => { w.style.cssText = ''; a.cancel(); copy.remove(); }, () => {}); await new Promise(r => setTimeout(r, 400)); // the film starts on the tail of the pull back, so nothing ever stands still
+  const box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), w = box.firstElementChild as HTMLElement, first = P[0].cloneNode() as HTMLImageElement, copy = paper(P[1]); first.className = 'cutv'; first.alt = ''; w.append(first, copy.cv, copy.still); w.style.cssText = `transform:scale(${NEAR});transform-origin:${AT}`; top.append(box);
+  return { box, async open(L: Loaded, dir: number) {
+    L.v.poster = first.src; copy.cv.before(L.v); const r = box.getBoundingClientRect(), o = { fill: 'both' as const }; copy.rip(dir, Math.min(1, r.width / r.height * copy.cv.height / copy.cv.width), 460);
+    const a = w.animate([{ transform: `scale(${NEAR + 0.025})` }, { transform: 'none' }], { ...o, duration: 560, easing: 'cubic-bezier(.4,0,.12,1)' }); void a.finished.then(() => { w.style.cssText = ''; a.cancel(); first.remove(); }, () => {}); await new Promise(r => setTimeout(r, 270)); // the film starts under the last of the tear, so nothing ever stands still
   } };
 }
 
