@@ -7,13 +7,19 @@ Le Ultimate sono video pre-renderizzati con sopra la tipografia del gioco. Prima
 1. **Riferimenti**: artwork del personaggio, scheda a tre viste, arma da sola, manichino (`art2d/bersaglio.jpg`), ritaglio ravvicinato dei dettagli del volto che non si devono perdere.
 2. **Bozza** su Higgsfield con Kling 4.5 Preview: 8 secondi, 9:16, 480p, `draft`, `precision`, fino a 10 immagini di riferimento. 8 crediti.
 3. **Finale** a 1080p dalla stessa bozza (`draft_job_id`): stessa animazione, 22,5 crediti.
-4. **Montaggio**: `sh game/tools/cut.sh film.mp4 <id> "<fotogrammi da tenere>"` scrive `game/packs/cut/<id>.webm`.
-5. **Scritte**: nome, onomatopee, vibrazioni e scosse in `game/src/battle/cuts.ts`, al secondo.
+   I fotogrammi chiave (inquadratura di uno scatto, statura del manichino) si preparano prima con GPT Image 2.6 o Nano Banana 3 su ArgoLink e si passano a Kling come riferimenti: lì Kling 4.5 non accetta riferimenti, quindi i video restano su Higgsfield.
+4. **Impact frame**: `python3 game/tools/impact.py film.mp4 out.mp4 "74:hit:.69,.42 115:blast:.515,.79" [altezza del suolo]` li disegna sui fotogrammi del colpo.
+5. **Montaggio**: `sh game/tools/cut.sh film.mp4 <id> "<fotogrammi da tenere>"` (con `@0.8` un pezzo rallenta, con `@1.3` accelera) scrive `game/packs/cut/<id>.webm`.
+6. **Scritte**: nome, onomatopee, battuta (anche spezzata, con il pezzo di voce che la dice), vibrazioni e scosse in `game/src/battle/cuts.ts`, al secondo.
 
 ## Regole di stile
 
 - Mondo astratto: pagina bianca, inchiostro nero, un solo colore forte, quello dell'elemento del personaggio.
 - Il bersaglio è sempre il manichino: un corpo cavo di fasce di carta attorno a un interno d'inchiostro nero. Simmetrico, senza volto, senza simboli sul petto. Il nemico vero non si vede.
+- Il manichino è un segnaposto: il film non può interagire con il suo disegno. Le fasce non si srotolano, non si aprono, non reagiscono da carta. Viene colpito ed esplode.
+- Il manichino è alto una testa più dell'eroe, uguale in ogni inquadratura.
+- L'arma è rigida e di lunghezza costante: è il personaggio che si lancia.
+- Impact frame sul colpo e sull'esplosione.
 - Pezzi di carta con i segni del cappotto, caratteri di piombo e inchiostro devono esserci: sono il mondo di gioco.
 - Sfondo chiaro dietro chi è scuro, massa d'inchiostro dietro il manichino bianco.
 - Nessun testo dentro il video: lo mette il gioco.
@@ -22,7 +28,8 @@ Le Ultimate sono video pre-renderizzati con sopra la tipografia del gioco. Prima
 
 ## Rigo, My Name Is
 
-Sorgente: bozza `d9f0eff9-3bef-43b2-809d-9188778509e1`, fotogrammi `10-84 87-130 134-217`.
-Carica lunga, primo piano dell'occhio con il trucco colato, scatto, un solo affondo, la punta esce dalla schiena, le fasce si srotolano, esplosione.
+Durata 6,5 secondi. Sorgenti: bozza `82caee2b-7975-4376-adb7-1adbbce6cc0a` dalla carica alla punta che esce dalla schiena, bozza `d9f0eff9-3bef-43b2-809d-9188778509e1` per l'esplosione con Rigo di schiena (fotogrammi 174-216). Tra le due, dieci fotogrammi fermi della seconda con il manichino riportato alla statura giusta.
+Carica ("I'm taking my name—"), occhio ("back."), scatto fulmineo dall'alto in diagonale, un solo affondo, la punta esce dalla schiena, esplosione.
+Per il 1080p vanno finalizzate entrambe le bozze.
 
 Se il dispositivo non può mostrare il video, o in modalità calma, resta il comportamento di prima.

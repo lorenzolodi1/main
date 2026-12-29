@@ -1,11 +1,11 @@
 // Pre-rendered Ultimates: a short film plays full screen and the game letters over it, in time with the blows.
 import { pack } from '../core/packs';
 import { save } from '../core/save';
-import { buzz, hush, sfx, type Sfx } from '../core/audio';
+import { buzz, hush, sfx, voice, type Sfx } from '../core/audio';
 import { el, ransom } from '../ui/dom';
 
 /** One thing that lands at second `at`. x and y are the centre, in % of the screen; size in rem. */
-export type Beat = { at: number; d: number } & ({ word: string; x: number; y: number; size: number; rot?: number; cls?: string } | { name: true; y: number });
+export type Beat = { at: number; d: number } & ({ word: string; x: number; y: number; size: number; rot?: number; cls?: string } | { name: true; y: number } | { /** subtitle, with the stretch of the recorded line that says it */ say: string; from: number; to: number; big?: boolean });
 export interface Hit { at: number; sfx?: Sfx; rate?: number; vol?: number; buzz?: 'light' | 'medium' | 'heavy'; shake?: number }
 export interface Cut { file: string; /** seconds where the film is cut off and the battle comes back */ end: number; flash: string; beats: Beat[]; hits: Hit[] }
 export interface Loaded { v: HTMLVideoElement; free: () => void }
@@ -25,12 +25,13 @@ export async function load(c: Cut): Promise<Loaded | undefined> {
 }
 
 /** Plays it. A tap after the first half second skips. */
-export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string): Promise<void> {
+export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = ''): Promise<void> {
   const calm = save().set.calm, box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), frame = box.firstElementChild as HTMLElement, over = box.lastElementChild as HTMLElement, { v } = L;
   frame.append(v); top.append(box); hush(c.end - 0.4, 0.22);
-  const beats = [...c.beats].sort((a, b) => a.at - b.at), hits = [...c.hits].sort((a, b) => a.at - b.at), stops: (() => void)[] = []; let raf = 0, skipped = false;
+  const beats = [...c.beats].sort((a, b) => a.at - b.at), hits = [...c.hits].sort((a, b) => a.at - b.at), stops: (() => void)[] = []; let raf = 0, up = 0, skipped = false; const loud = Math.min(1, save().set.sfx);
   const put = (b: Beat) => {
-    const e = 'name' in b
+    if ('say' in b && who && voice(who, 'ult', 5, [b.from, b.to])) { v.volume = loud * 0.45; clearTimeout(up); up = window.setTimeout(() => { v.volume = loud; }, (b.to - b.from) * 1000); } // the film leans back while he speaks
+    const e = 'say' in b ? el(`<div class="subt c-ult${b.big ? ' big' : ''}" style="--d:${b.d}s"><span>${b.say}</span></div>`) : 'name' in b
       ? el(`<div class="cutn" style="top:${b.y}%;--d:${b.d}s;font-size:${Math.min(2.3, 11 / Math.max(...name.split(' ').map(w => w.length))).toFixed(2)}rem">${name.split(' ').map((w, i) => `<div style="--k:${i}">${ransom(w, { cls: 'pop', bare: 0 })}</div>`).join('')}</div>`)
       : el(`<div class="cuto ${b.cls ?? ''}" style="left:${b.x}%;top:${b.y}%;--r:${b.rot ?? 0}deg;--d:${b.d}s;font-size:${b.size}rem" aria-hidden="true"><b>${[...b.word].map((ch, i) => `<i style="transform:translateY(${i % 2 ? 0.06 : -0.06}em) rotate(${(i % 3 - 1) * 5}deg) scale(${i % 2 ? 1.12 : 1})">${ch}</i>`).join('')}</b></div>`);
     over.append(e); setTimeout(() => e.remove(), b.d * 1000);
@@ -41,7 +42,7 @@ export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, co
     const dog = window.setInterval(() => { if (document.hidden) { seen = performance.now(); return; } if (v.currentTime !== last) { last = v.currentTime; seen = performance.now(); if (v.paused && !v.ended) void v.play().catch(fin); } else if (performance.now() - seen > 2500) fin(); }, 250); // a stuck decoder must not hold the battle hostage
     const f = () => { const t = v.currentTime; while (beats[0] && beats[0].at <= t) put(beats.shift()!); while (hits[0] && hits[0].at <= t) land(hits.shift()!); if (t >= c.end || v.ended) { fin(); return; } raf = requestAnimationFrame(f); };
     box.addEventListener('pointerdown', () => { if (t0 && performance.now() - t0 > 500) { skipped = true; fin(); } });
-    const go = () => v.play().then(() => { t0 = performance.now(); f(); }); v.volume = Math.min(1, save().set.sfx); v.muted = !(save().set.sfx > 0); go().catch(() => { v.muted = true; go().catch(fin); }); // sound needs a gesture somewhere before: the signature is one
+    const go = () => v.play().then(() => { t0 = performance.now(); f(); }); v.volume = loud; v.muted = !(save().set.sfx > 0); go().catch(() => { v.muted = true; go().catch(fin); }); // sound needs a gesture somewhere before: the signature is one
   });
   if (skipped) for (const s of stops) s();
   const w = el(`<div style="position:absolute;inset:0;background:${c.flash};z-index:41"></div>`); top.append(w); void w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 420 : 260, easing: 'ease-in' }).finished.finally(() => w.remove()); if (!skipped) buzz('heavy'); box.remove(); L.free();

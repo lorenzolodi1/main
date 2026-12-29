@@ -5,7 +5,7 @@ export const $$ = (s: string, r: ParentNode = document) => [...r.querySelectorAl
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export function el(html: string): HTMLElement { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; }
 export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
-export const tap = (e: Element | null, f: (e: Event) => void, snd: Parameters<typeof sfx>[0] | null = 'tap') => e?.addEventListener('click', ev => { ev.stopPropagation(); if (snd) sfx(snd); buzz(); f(ev); });
+export const tap = (e: Element | null, f: (e: Event) => void, snd: Parameters<typeof sfx>[0] | null = 'tap') => e?.addEventListener('click', ev => { ev.stopPropagation(); if (snd) sfx(snd, 1, snd === 'tap' || snd === 'back' || snd === 'no' ? 1 : 0.5); buzz(); f(ev); });
 
 /** Press and hold. The tap that ends the hold is swallowed, so a `tap` on the same element does not also fire. */
 export function hold(e: HTMLElement, f: () => void, ms = 380) {
