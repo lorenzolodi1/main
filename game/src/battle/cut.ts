@@ -11,15 +11,19 @@ export interface Cut { file: string; /** seconds where the film is cut off and t
 export interface Loaded { v: HTMLVideoElement; free: () => void }
 
 const inApp = () => 'ReactNativeWebView' in window, DIR = import.meta.env.DEV ? '/packs/' : 'packs/';
+const reels = new Map<string, Promise<string>>();
+/** Inside the app the film has to cross over from the shell: do it early, so that nothing heavy happens when the card is pressed. */
+export const warm = (c: Cut) => { let p = reels.get(c.file); if (!p) { p = pack(c.file).then(b => URL.createObjectURL(new Blob([b], { type: 'video/webm' }))); reels.set(c.file, p); p.catch(() => reels.delete(c.file)); } return p; };
+export const warmUp = (c: Cut) => { if (inApp()) void warm(c).catch(() => {}); };
 /** A film ready to start on its first frame, or nothing if this device cannot show it: the caller then falls back. */
 export async function load(c: Cut): Promise<Loaded | undefined> {
-  const v = document.createElement('video'); let url = ''; const free = () => { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); if (url) URL.revokeObjectURL(url); };
+  const v = document.createElement('video'); const free = () => { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); };
   v.muted = true; v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true; v.className = 'cutv';
   if (!v.canPlayType('video/webm; codecs="vp9"')) return undefined;
   const tryAt = (src: string) => new Promise<boolean>(ok => { const t = setTimeout(() => ok(false), 8000), end = (r: boolean) => { clearTimeout(t); v.oncanplaythrough = v.onerror = null; ok(r); }; v.oncanplaythrough = () => end(true); v.onerror = () => end(false); v.src = src; v.load(); });
   try {
     if (!inApp() && await tryAt(DIR + c.file)) return { v, free };
-    url = URL.createObjectURL(new Blob([await pack(c.file)], { type: 'video/webm' })); if (await tryAt(url)) return { v, free };
+    if (await tryAt(await warm(c))) return { v, free };
   } catch { /* no film on this device */ }
   free(); return undefined;
 }
@@ -34,7 +38,7 @@ const wob = (seed: number, step: number) => { const v = Array.from({ length: 64 
 /** The tear is drawn at three quarters of the picture: nobody reads grain in half a second, and a slow phone moves half the pixels. */
 const K = 0.75, sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w * K; c.height = h * K; const g = c.getContext('2d')!; g.scale(K, K); return [c, g]; };
 /** The copy as a sheet of paper that rips open the way the finger went. All the drawing is done while the player is still reading: a frame of the tear is three blits and a few scraps. Pixels are those of the picture. */
-function paper(img: HTMLImageElement) {
+function paper(img: HTMLImageElement, still: HTMLElement) {
   const W = img.naturalWidth, H = img.naturalHeight, [cv, g] = sheet(W, H), V = Math.ceil(Math.hypot(W, H) / 2) + 40, seed = Math.random() * 99, n1 = wob(seed, 210), n2 = wob(seed + 1, 58), n3 = wob(seed + 2, 13), n4 = wob(seed + 3, 34), n5 = wob(seed + 4, 7);
   const lip: number[] = [], core: number[] = [], N = Math.ceil(V * 2 / 7), Z = 104, SW = 236; for (let i = 0; i <= N; i++) { const y = i * 7 - V; lip.push(Z + n1(y) * 46 + n2(y) * 17 + n3(y) * 6); core.push(9 + 30 * Math.max(0, n4(y) * 0.7 + n2(y + 900) * 0.5 + 0.15) + 5 * n5(y)); } // where the sheet ends, and how much of its white inside shows
   const [flat, fg] = sheet(W, H), [hole, h] = sheet(SW, V * 2), [edge, e] = sheet(SW, V * 2); fg.drawImage(img, 0, 0, W, H);
@@ -43,8 +47,8 @@ function paper(img: HTMLImageElement) {
   e.fillStyle = '#0c080e'; e.globalAlpha = 0.065; for (let d = 30; d > 0; d -= 4) { side(e, i => lip[i] - d, SW); e.fill(); } e.globalAlpha = 1; e.fillStyle = '#efe6d6'; side(e, i => lip[i], SW); e.fill(); // its shadow on the page below, its torn inside
   e.strokeStyle = 'rgba(120,104,92,.35)'; e.beginPath(); for (let i = 1; i < N; i += 2) { e.moveTo(lip[i] + 2, i * 7); e.lineTo(lip[i] + core[i] * 0.7, i * 7 + 5 * n5(i * 21)); } e.stroke(); e.globalCompositeOperation = 'destination-out'; side(e, i => lip[i] + core[i], SW); e.fill(); e.globalCompositeOperation = 'source-over'; e.strokeStyle = 'rgba(60,48,44,.5)'; e.lineWidth = 1.6; e.beginPath(); for (let i = 0; i <= N; i++) e.lineTo(lip[i] + core[i], i * 7); e.stroke();
   const bits = Array.from({ length: 5 }, (_, i) => ({ at: 0.12 + i * 0.15, v: n1(i * 97) * V * 0.7, r: 9 + 12 * Math.abs(n2(i * 71)), w: n2(i * 53) * 9, u: 260 + 380 * Math.abs(n4(i * 41)), d: n3(i * 29) * 260 }));
-  const still = img.cloneNode() as HTMLImageElement; still.className = cv.className = 'cutv'; still.alt = ''; for (const x of [flat, hole, edge]) g.drawImage(x, 0, 0); // on the graphics chip before it is needed; the still picture covers it until then
-  return { cv, still, rip(a: number, seen: number, ms: number) {
+  cv.className = 'cutv'; for (const x of [flat, hole, edge]) g.drawImage(x, 0, 0); // on the graphics chip before it is needed; the still picture covers it until then
+  return { cv, rip(a: number, seen: number, ms: number) {
     const c = Math.cos(a), s = Math.sin(a), half = Math.abs(c) * W * seen / 2 + Math.abs(s) * H / 2 + 90; let t0 = 0;
     const f = (t: number) => {
       t0 ||= t; const q = (t - t0) / ms; if (q >= 1) { cv.remove(); return; } requestAnimationFrame(f); still.remove(); const k = q < 0.5 ? 2.6 * q * q * (1 - 0.46 * q) : 1 - (1 - q) * (1 - q) * 2, x = half * (2 * k - 1), p = k * k, z = 1 + 0.05 * p;
@@ -56,12 +60,23 @@ function paper(img: HTMLImageElement) {
 }
 /** The set, standing before anyone signs: colour below, copy above. `open` rips the copy along the direction of the signature, pulls back and leaves the film on its first frame. */
 export function lay(c: Cut, P: [HTMLImageElement, HTMLImageElement], top: HTMLElement, col: string) {
-  const box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), w = box.firstElementChild as HTMLElement, first = P[0].cloneNode() as HTMLImageElement, copy = paper(P[1]); first.className = 'cutv'; first.alt = ''; w.append(first, copy.cv, copy.still); w.style.cssText = `transform:scale(${NEAR});transform-origin:${AT}`; top.append(box);
+  const box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), w = box.firstElementChild as HTMLElement, [first, still] = P; for (const i of P) { i.className = 'cutv'; i.alt = ''; } w.append(first, still); // the very pictures that are already decoded, not copies
+  let baked: ReturnType<typeof paper> | undefined; const bake = () => { if (!baked) { baked = paper(P[1], still); still.before(baked.cv); } return baked; }; /* not while the sheet is still flying in */ setTimeout(() => { if (box.isConnected) bake(); }, 700); w.style.cssText = `transform:scale(${NEAR});transform-origin:${AT}`; top.append(box);
   return { box, async open(L: Loaded, dir: number) {
-    L.v.poster = first.src; copy.cv.before(L.v); const r = box.getBoundingClientRect(), o = { fill: 'both' as const }; copy.rip(dir, Math.min(1, r.width / r.height * copy.cv.height / copy.cv.width), 460);
+    const copy = bake(); L.v.poster = first.src; copy.cv.before(L.v); const r = box.getBoundingClientRect(), o = { fill: 'both' as const }; copy.rip(dir, Math.min(1, r.width / r.height * copy.cv.height / copy.cv.width), 460);
     const a = w.animate([{ transform: `scale(${NEAR + 0.025})` }, { transform: 'none' }], { ...o, duration: 560, easing: 'cubic-bezier(.4,0,.12,1)' }); void a.finished.then(() => { w.style.cssText = ''; a.cancel(); first.remove(); }, () => {}); await new Promise(r => setTimeout(r, 270)); // the film starts under the last of the tear, so nothing ever stands still
   } };
 }
+
+/** Thrown from the pressed card onto the whole screen. Resolves when it lands. */
+export async function slam(e: HTMLElement, card: DOMRect, all: DOMRect): Promise<void> {
+  const x = card.left + card.width / 2 - all.left - all.width / 2, y = card.top + card.height / 2 - all.top - all.height / 2, s = card.width / all.width * 1.1, side = x > 1 ? -1 : 1, T = (k: number, z: number, r: number) => `translate(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px) scale(${z.toFixed(3)}) rotate(${(r * side).toFixed(1)}deg)`;
+  const edge = el('<div class="sheetedge"></div>'); e.append(edge); e.style.willChange = 'transform'; edge.animate([{ opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: FLY, fill: 'both' });
+  const a = e.animate([{ transform: T(1, s, -3), easing: 'cubic-bezier(.3,0,.6,1)' }, { transform: T(0.72, s + (1 - s) * 0.3, 9), offset: 0.42, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: T(0, 1.09, -1.2), offset: 0.9, easing: 'ease-out' }, { transform: 'none' }], { duration: FLY / 0.9 });
+  await new Promise(r => setTimeout(r, FLY)); void a.finished.then(() => { e.style.willChange = ''; edge.remove(); }, () => {});
+}
+/** How long the sheet flies, ms. */
+export const FLY = 300;
 
 /** Plays it. A tap after the first half second skips. */
 export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = '', set?: HTMLElement): Promise<void> {

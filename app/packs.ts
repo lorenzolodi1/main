@@ -1,9 +1,12 @@
 // Written by game/tools/ship.mjs
 export const PACKS: Record<string, number> = {
+  'art/alda.face.webp': require('./assets/packs/art_alda_face_webp.pk'),
   'art/alda.map.webp': require('./assets/packs/art_alda_map_webp.pk'),
   'art/alda.webp': require('./assets/packs/art_alda_webp.pk'),
+  'art/bodo.face.webp': require('./assets/packs/art_bodo_face_webp.pk'),
   'art/bodo.map.webp': require('./assets/packs/art_bodo_map_webp.pk'),
   'art/bodo.webp': require('./assets/packs/art_bodo_webp.pk'),
+  'art/rigo.face.webp': require('./assets/packs/art_rigo_face_webp.pk'),
   'art/rigo.map.webp': require('./assets/packs/art_rigo_map_webp.pk'),
   'art/rigo.webp': require('./assets/packs/art_rigo_webp.pk'),
   'chara/alda.bin': require('./assets/packs/chara_alda_bin.pk'),

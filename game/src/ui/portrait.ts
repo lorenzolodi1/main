@@ -1,3 +1,5 @@
+import { pack as packed } from '../core/packs';
+import { ART } from './art';
 import * as THREE from 'three';
 import { Actor, dyed, skinOf } from '../gfx/actor';
 import { Chara } from '../chara/chara';
@@ -55,9 +57,15 @@ export class Portrait {
   stop() { this.tok++; live.delete(this); setTimeout(() => this.drop(), 600); }
 }
 const thumbs = new Map<string, Promise<HTMLCanvasElement>>(); let chain: Promise<unknown> = Promise.resolve();
-/** Still photograph of a face, cached per costume. */
+const inks = new Map<string, Promise<HTMLImageElement>>();
+const ink = (id: string) => { let p = inks.get(id); if (!p) { p = packed(`art/${id}.face.webp`).then(async b => { const i = new Image(); i.src = URL.createObjectURL(new Blob([b], { type: 'image/webp' })); await i.decode(); return i; }); inks.set(id, p); p.catch(() => inks.delete(id)); } return p; };
+/** The face for a small tile: the painted close-up if there is one, else a still photograph of the model, cached per costume. */
 export function face(id: string, size = 128): HTMLCanvasElement {
-  const out = document.createElement('canvas'); out.width = out.height = size; const sk = skinOf(id, 'skin'), key = id + (sk?.id ?? ''); void save;
+  if (ART[id]) { const o = document.createElement('canvas'); o.width = o.height = size; const put = (i: HTMLImageElement) => { const x = o.getContext('2d')!, n = i.naturalWidth, t = size <= 128 ? 0.78 : 1; x.imageSmoothingQuality = 'high'; x.drawImage(i, n * (1 - t) / 2, t < 1 ? n * 0.047 : 0, n * t, n * t, 0, 0, size, size); }; /* the smallest tiles get the tighter framing */ ink(id).then(put, () => void modelled(id, size, o)); return o; }
+  return modelled(id, size);
+}
+function modelled(id: string, size: number, out = document.createElement('canvas')): HTMLCanvasElement {
+  out.width = out.height = size; const sk = skinOf(id, 'skin'), key = id + (sk?.id ?? ''); void save;
   let p = thumbs.get(key); if (!p) { p = chain.then(async () => { const b = await loadChara(id), c = new Chara(b, V, dyed(b, sk), 0), g = new Rig(c), s = new THREE.Scene(), cv = document.createElement('canvas'); cv.width = cv.height = 256; const st = stance(id), a = pack(foe(id) ? st.guard : st.stand); a.set([2, 0, 3], AT.n); a.set([0, 0, 0], AT.h); a.set([0, 0, 0], AT.s); a[AT.tw] = 0; g.grip = { r: false, l: false }; for (const n of ['R_Weapon', 'L_Weapon']) if (c.ix.has(n)) c.bone(n).scale.setScalar(1e-4); c.root.rotation.y = 0.36; s.add(c.root); g.solve(a); for (let i = 0; i < 40; i++) g.springs(1 / 30); if (CHAR[id]) c.express({ angry: 0.35 }); c.root.updateMatrixWorld(true); const hp = foe(id) ? new THREE.Vector3(0, 0.09, 0).applyMatrix4(c.bone('C_Head').matrixWorld) : undefined; shot(s, b, id, 'face', 256, 256, 1, 0, 0, new THREE.PerspectiveCamera(), cv.getContext('2d')!, 1, hp); c.dispose(); return cv; }); chain = p.catch(() => {}); thumbs.set(key, p); }
   void p.then(c => { const x = out.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, size, size); }); return out;
 }

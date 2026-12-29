@@ -1,10 +1,10 @@
 // Sound: seven orchestral loops, forty effects, sixty lines of voice. All recorded offline by tools/audio, played here.
 import { save } from './save';
 import { pack } from './packs';
-let ac: AudioContext | undefined, mus: GainNode, duck: GainNode, fxg: GainNode, fxd: GainNode, vox: GainNode;
+let ac: AudioContext | undefined, mus: GainNode, room: GainNode, duck: GainNode, fxg: GainNode, fxd: GainNode, vox: GainNode;
 function setup(c: AudioContext) {
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.18; comp.connect(c.destination);
-  mus = c.createGain(); duck = c.createGain(); fxg = c.createGain(); fxd = c.createGain(); vox = c.createGain(); mus.connect(duck); fxg.connect(fxd); for (const g of [duck, fxd, vox]) g.connect(comp);
+  mus = c.createGain(); room = c.createGain(); duck = c.createGain(); fxg = c.createGain(); fxd = c.createGain(); vox = c.createGain(); mus.connect(room); room.connect(duck); fxg.connect(fxd); for (const g of [duck, fxd, vox]) g.connect(comp);
 }
 export function unlock() {
   if (!ac) { try { ac = new AudioContext({ latencyHint: 'interactive' }); } catch { return; } setup(ac); volumes(); void bank('sfx'); void bank('voice'); if (want) void start(want); }
@@ -23,9 +23,9 @@ export type Sfx = 'tap' | 'back' | 'step' | 'dash' | 'slash' | 'hit' | 'crit' | 
 const SOFT: Partial<Record<Sfx, number>> = { tap: 0.36, back: 0.36, no: 0.45 };
 const lastS: Partial<Record<Sfx, number>> = {}, VARY = new Set<Sfx>(['tap', 'step', 'dash', 'slash', 'hit', 'crit', 'page', 'type', 'ratchet', 'crack', 'tick']);
 /** `rate` bends the pitch; returns a stopper for long ones. */
-export function sfx(n: Sfx, rate = 1, vol = 1): () => void {
+export function sfx(n: Sfx, rate = 1, vol = 1, from = 0): () => void {
   if (!ac || ac.state !== 'running' || save().set.sfx <= 0) return () => {}; const c = ac, t = c.currentTime; if (t - (lastS[n] ?? 0) < 0.035) return () => {}; lastS[n] = t; let src: AudioBufferSourceNode | undefined, g: GainNode | undefined, off = false;
-  void bank('sfx').then(b => clip(b, n)).then(u => { if (off || c.currentTime - t > 0.25) return; src = c.createBufferSource(); src.buffer = u; src.playbackRate.value = rate * (VARY.has(n) ? 0.92 + Math.random() * 0.16 : 1); g = c.createGain(); g.gain.value = vol * (SOFT[n] ?? 1); src.connect(g); g.connect(fxg); src.start(); }).catch(() => {});
+  void bank('sfx').then(b => clip(b, n)).then(u => { if (off || c.currentTime - t > 0.25) return; src = c.createBufferSource(); src.buffer = u; src.playbackRate.value = rate * (VARY.has(n) ? 0.92 + Math.random() * 0.16 : 1); g = c.createGain(); g.gain.value = vol * (SOFT[n] ?? 1); src.connect(g); g.connect(fxg); src.start(0, from); }).catch(() => {});
   return () => { off = true; if (g && src) { g.gain.setTargetAtTime(0, c.currentTime, 0.06); src.stop(c.currentTime + 0.4); } };
 }
 // ------------------------------------------------ voice: one mouth at a time, the music steps back
@@ -45,6 +45,8 @@ function load(id: SongId) { let p = songs.get(id); if (p) songs.delete(id); else
 function fade(sec: number) { if (!cur || !ac) return; const { s, g } = cur, t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + sec); s.stop(t + sec + 0.05); cur = undefined; playing = undefined; }
 async function start(id: SongId) { if (!ac || playing === id) return; const u = await load(id).catch(() => undefined); if (!u || want !== id || playing === id) return; const quick = id === 'battle' || id === 'boss'; fade(quick ? 0.35 : 1.4); const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = u; s.loop = true; s.loopStart = LEAD; s.loopEnd = LEAD + LEN[id]; g.gain.setValueAtTime(quick ? 1 : 0, t); if (!quick) g.gain.linearRampToValueAtTime(1, t + 1.6); s.connect(g); g.connect(mus); s.start(t, LEAD); cur = { s, g }; playing = id; }
 export function music(id?: SongId) { if (id === want) return; want = id; if (!ac) return; if (id) void start(id); else fade(1); }
+/** No music at all until told otherwise, whatever the other faders do. */
+export function mute(on: boolean) { if (!ac) return; const t = ac.currentTime; room.gain.cancelScheduledValues(t); room.gain.setValueAtTime(room.gain.value, t); room.gain.linearRampToValueAtTime(on ? 0 : 1, t + (on ? 0.22 : 0.7)); }
 /** Holds the music down for a moment: silence before something falls. */
 export function hush(sec: number, to = 0.12) { if (!ac) return; const t = ac.currentTime; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(to, t, 0.08); duck.gain.setTargetAtTime(1, t + sec, 0.5); }
 /** Nothing but the voice for `sec`, then the film's own level until `rest`, then the music is back. */
