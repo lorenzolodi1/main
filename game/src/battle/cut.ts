@@ -1,11 +1,11 @@
 // Pre-rendered Ultimates: a short film plays full screen and the game letters over it, in time with the blows.
 import { pack } from '../core/packs';
 import { save } from '../core/save';
-import { buzz, hush, sfx, voice, type Sfx } from '../core/audio';
+import { buzz, hush, sfx, still, voice, type Sfx } from '../core/audio';
 import { el, ransom } from '../ui/dom';
 
 /** One thing that lands at second `at`. x and y are the centre, in % of the screen; size in rem. */
-export type Beat = { at: number; d: number } & ({ word: string; x: number; y: number; size: number; rot?: number; cls?: string } | { name: true; y: number } | { /** subtitle, with the stretch of the recorded line that says it */ say: string; from: number; to: number; big?: boolean });
+export type Beat = { at: number; d: number } & ({ word: string; x: number; y: number; size: number; rot?: number; cls?: string } | { name: true; y: number } | { /** subtitle, with the stretch of the recorded line that says it */ say: string; from: number; to: number; big?: boolean; /** said in total silence */ alone?: boolean });
 export interface Hit { at: number; sfx?: Sfx; rate?: number; vol?: number; buzz?: 'light' | 'medium' | 'heavy'; shake?: number }
 export interface Cut { file: string; /** seconds where the film is cut off and the battle comes back */ end: number; flash: string; beats: Beat[]; hits: Hit[] }
 export interface Loaded { v: HTMLVideoElement; free: () => void }
@@ -30,6 +30,7 @@ export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, co
   frame.append(v); top.append(box); hush(c.end - 0.4, 0.22);
   const beats = [...c.beats].sort((a, b) => a.at - b.at), hits = [...c.hits].sort((a, b) => a.at - b.at), stops: (() => void)[] = []; let raf = 0, up = 0, skipped = false; const loud = Math.min(1, save().set.sfx);
   const put = (b: Beat) => {
+    if ('say' in b && b.alone) still(b.d, c.end - 0.4 - b.at);
     if ('say' in b && who && voice(who, 'ult', 5, [b.from, b.to])) { v.volume = loud * 0.45; clearTimeout(up); up = window.setTimeout(() => { v.volume = loud; }, (b.to - b.from) * 1000); } // the film leans back while he speaks
     const e = 'say' in b ? el(`<div class="subt c-ult${b.big ? ' big' : ''}" style="--d:${b.d}s"><span>${b.say}</span></div>`) : 'name' in b
       ? el(`<div class="cutn" style="top:${b.y}%;--d:${b.d}s;font-size:${Math.min(2.3, 11 / Math.max(...name.split(' ').map(w => w.length))).toFixed(2)}rem">${name.split(' ').map((w, i) => `<div style="--k:${i}">${ransom(w, { cls: 'pop', bare: 0 })}</div>`).join('')}</div>`)
