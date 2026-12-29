@@ -34,6 +34,8 @@ export const PACKS: Record<string, number> = {
   'chara/tito.bin': require('./assets/packs/chara_tito_bin.pk'),
   'chara/virgola.bin': require('./assets/packs/chara_virgola_bin.pk'),
   'chara/zefiro.bin': require('./assets/packs/chara_zefiro_bin.pk'),
+  'cut/rigo.copy.webp': require('./assets/packs/cut_rigo_copy_webp.pk'),
+  'cut/rigo.first.webp': require('./assets/packs/cut_rigo_first_webp.pk'),
   'cut/rigo.webm': require('./assets/packs/cut_rigo_webm.pk'),
   'music/battle.ogg': require('./assets/packs/music_battle_ogg.pk'),
   'music/boss.ogg': require('./assets/packs/music_boss_ogg.pk'),

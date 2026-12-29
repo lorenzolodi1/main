@@ -24,10 +24,25 @@ export async function load(c: Cut): Promise<Loaded | undefined> {
   free(); return undefined;
 }
 
+const pics = new Map<string, Promise<HTMLImageElement>>();
+const pic = (n: string) => { let p = pics.get(n); if (!p) { p = pack(n).then(async b => { const i = new Image(); i.src = URL.createObjectURL(new Blob([b], { type: 'image/webp' })); await i.decode(); return i; }); pics.set(n, p); p.catch(() => pics.delete(n)); } return p; };
+/** The first frame twice: as it is, and as the filthy copy the player signs on (tools/grunge.py). */
+export const page = (c: Cut) => Promise.all([pic(c.file.replace('.webm', '.first.webp')), pic(c.file.replace('.webm', '.copy.webp'))]).catch(() => undefined);
+/** How much closer the page is held while it waits for the signature. */
+const NEAR = 1.1, AT = '50% 42%';
+/** The set, standing before anyone signs: colour below, copy above. `open` pulls back, lets the colour in and leaves the film on its first frame. */
+export function lay(c: Cut, P: [HTMLImageElement, HTMLImageElement], top: HTMLElement, col: string) {
+  const box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), w = box.firstElementChild as HTMLElement, [first, copy] = P.map(i => { const k = i.cloneNode() as HTMLImageElement; k.className = 'cutv'; k.alt = ''; return k; }); w.append(first, copy); w.style.cssText = `transform:scale(${NEAR});transform-origin:${AT}`; top.append(box);
+  return { box, async open(L: Loaded) {
+    L.v.poster = first.src; copy.before(L.v); const o = { fill: 'both' as const }; copy.animate([{ opacity: 1 }, { opacity: 0.82, offset: 0.18 }, { opacity: 0 }], { ...o, duration: 420, easing: 'ease-in' });
+    const a = w.animate([{ transform: `scale(${NEAR + 0.025})` }, { transform: 'none' }], { ...o, duration: 520, easing: 'cubic-bezier(.3,0,.12,1)' }); void a.finished.then(() => { w.style.cssText = ''; a.cancel(); copy.remove(); }, () => {}); await new Promise(r => setTimeout(r, 400)); // the film starts on the tail of the pull back, so nothing ever stands still
+  } };
+}
+
 /** Plays it. A tap after the first half second skips. */
-export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = ''): Promise<void> {
-  const calm = save().set.calm, box = el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), frame = box.firstElementChild as HTMLElement, over = box.lastElementChild as HTMLElement, { v } = L;
-  frame.append(v); top.append(box); hush(c.end - 0.4, 0.22);
+export async function show(c: Cut, L: Loaded, name: string, top: HTMLElement, col: string, who = '', set?: HTMLElement): Promise<void> {
+  const calm = save().set.calm, box = set ?? el(`<div class="cut" style="--ec:${col}"><div class="cutw"></div><div class="cutl"></div></div>`), frame = box.firstElementChild as HTMLElement, over = box.lastElementChild as HTMLElement, { v } = L;
+  if (!set) { frame.append(v); top.append(box); } hush(c.end - 0.4, 0.22);
   const beats = [...c.beats].sort((a, b) => a.at - b.at), hits = [...c.hits].sort((a, b) => a.at - b.at), stops: (() => void)[] = []; let raf = 0, up = 0, skipped = false; const loud = Math.min(1, save().set.sfx);
   const put = (b: Beat) => {
     if ('say' in b && b.alone) still(b.d, c.end - 0.4 - b.at);

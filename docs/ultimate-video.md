@@ -12,7 +12,8 @@ Le Ultimate sono video pre-renderizzati con sopra la tipografia del gioco. Prima
 4. **Impact frame**: `python3 game/tools/impact.py film.mp4 out.mp4 "74:hit:.69,.42 115:blast:.515,.79" [altezza del suolo]` li disegna sui fotogrammi del colpo.
 5. **Montaggio**: `sh game/tools/cut.sh film.mp4 <id> "<fotogrammi da tenere>"` (con `@0.8` un pezzo rallenta, con `@1.3` accelera) scrive `game/packs/cut/<id>.webm`.
 6. **Suono**: `python3 game/tools/audio/cutmix.py game/packs/cut/<id>.webm "mute:1.285-2.215 hit:2.83:3.9 blast:4.375:6.54"` azzera l'audio dove la battuta deve restare sola (`alone` in `cuts.ts` azzera anche musica ed effetti del gioco) e mette i bass drop su colpo ed esplosione. Ogni voce si cambia da sola con `tools/audio/swap.py`.
-7. **Scritte**: nome, onomatopee, battuta (anche spezzata, con il pezzo di voce che la dice), vibrazioni e scosse in `game/src/battle/cuts.ts`, al secondo.
+7. **Pagina della firma**: `python3 game/tools/grunge.py game/packs/cut/<id>.webm` ricava dal primo fotogramma la fotocopia sporca in bianco e nero su cui si firma (`<id>.copy.webp`) e l'originale a colori che aspetta sotto (`<id>.first.webp`). Va rifatta ogni volta che cambia il film. Per questo il primo fotogramma deve reggere da solo: personaggio al centro, spazio in alto per nome e citazione, niente di importante nel terzo in basso.
+8. **Scritte**: nome, onomatopee, battuta (anche spezzata, con il pezzo di voce che la dice), vibrazioni e scosse in `game/src/battle/cuts.ts`, al secondo.
 
 ## Regole di stile
 
