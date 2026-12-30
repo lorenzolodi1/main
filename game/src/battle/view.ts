@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Stage, View } from '../gfx/stage';
 import { Actor, skinOf } from '../gfx/actor';
 import { Fx, type FxKind } from '../gfx/fx';
-import { END, OPEN, Tear } from '../gfx/tear';
+import { Blackout, END, OPEN, Tear } from '../gfx/tear';
 import { U } from '../gfx/toon';
 import { arena, lampsAt, mood, type Lamp, type Theme } from '../world/set';
 import { auraStand } from '../world/roam';
@@ -33,7 +33,8 @@ export interface Result { win: boolean; hp: number[]; stats: Battle['stats']; qu
 
 export class BattleView implements View {
   scene: THREE.Scene; cam = new THREE.PerspectiveCamera(50, 0.5, 0.3, 90); fx = new Fx(); sim: Battle; v = new Map<string, Vu>(); ui: HTMLElement;
-  private cp = new V(0, 7, 16); private ct = new V(0, 1, 0); private tp = new V(); private tt = new V(); private rate = 5; shake = 0; private target = ''; private ally = ''; private pick: 'basic' | 'skill' = 'basic'; private act?: (r: { kind: 'basic' | 'skill' }) => void; private ultQ: string[] = []; private paused = false; private solo?: Set<string>; private quit = false; private drift = 0; private bossId?: string; private hudT = 0; private tears: Tear[] = [];
+  private cp = new V(0, 7, 16); private ct = new V(0, 1, 0); private tp = new V(); private tt = new V(); private rate = 5; shake = 0; private target = ''; private ally = ''; private pick: 'basic' | 'skill' = 'basic'; private act?: (r: { kind: 'basic' | 'skill' }) => void; private ultQ: string[] = []; private paused = false; private solo?: Set<string>; private quit = false; private drift = 0; private bossId?: string; private hudT = 0; private tears: Tear[] = []; private cracks: Tear[] = []; private dark = new Blackout(U.dot);
+  /** The kick of an Ultimate: a shove along the cut, a twist, a lens that jumps in and comes back. */ private kick = { v: 0, t: 0, z: 0, x: 1, y: 0 };
   constructor(private stage: Stage, private set: Setup, private theme: Theme, seed: number, private o: { tuto?: boolean; boss?: boolean; noFlee?: boolean } = {}) {
     this.sim = new Battle({ ...set, free: endless() }, secure); this.scene = arena(theme, seed, o.boss); this.scene.add(this.fx.mesh); this.ui = el('<div class="bt"></div>');
   }
@@ -44,7 +45,7 @@ export class BattleView implements View {
     const T = this.sim.units.filter(u => u.side === 0), F = this.sim.units.filter(u => u.side === 1);
     const mk = async (u: Unit, i: number, pos: [number, number][]) => { const a = await Actor.make(u.id, { base: u.side ? 'mob' : 'idle', h: FH[u.id] }), h = a.h, p = pos[i] ?? pos[pos.length - 1]; if (!u.side) { a.mood = 'angry'; } a.trailCol = u.side ? '#d81f26' : ELEMENTS[u.el].fx; a.addTrail(this.scene); const home = new V(p[0], 0, p[1]); a.p.copy(home); this.scene.add(a.group); a.facing(u.side ? -0.35 : 2.25, true); const ink = u.side ? undefined : skinOf(u.id, 'ink'); this.v.set(u.uid, { u, a, home, h, col: ink ? inkColor(ink.seed) : ELEMENTS[u.el].fx, aura: u.side ? undefined : skinOf(u.id, 'aura'), ac: { t: i * 1.7, a: i * 0.04, r: i * 0.4 } }); };
     await Promise.all([...T.map((u, i) => mk(u, i, ALLY[T.length])), ...F.map((u, i) => mk(u, i, FOE[Math.min(4, F.length)]))]);
-    const map = await Tear.load(); if (map) for (let i = 0; i < Math.min(4, F.length); i++) { const t = new Tear(map); this.tears.push(t); this.scene.add(t.mesh); }
+    const map = await Tear.load(); if (map) for (let i = 0; i < Math.min(4, F.length); i++) { const t = new Tear(map); this.tears.push(t); this.scene.add(t.mesh); } if (map) for (let i = 0; i < 4; i++) { const t = new Tear(map); this.cracks.push(t); this.scene.add(t.mesh); } this.scene.add(this.dark.mesh);
     for (const u of T) if (CUTS[u.id]) { void page(CUTS[u.id]); setTimeout(() => warmUp(CUTS[u.id]), 1200); }
     this.target = F[0].uid; this.ally = T[0].uid; this.bossId = F.find(f => f.en?.boss)?.uid; this.wide(); this.cp.copy(this.tp).add(new V(3, 6, 5)); this.ct.copy(this.tt);
   }
@@ -64,9 +65,11 @@ export class BattleView implements View {
   private orbit(p: THREE.Vector3) { const o = this.lk, a = o.y * o.w, c = Math.cos(a), s = Math.sin(a), x = p.x - this.mid.x, z = p.z - this.mid.z; p.x = this.mid.x + x * c + z * s; p.z = this.mid.z + z * c - x * s; p.y += o.p * o.w * Math.max(0, z) * 0.16; return p; }
   update(dt: number) {
     const q = 1 - Math.exp(-this.rate * dt); this.cp.lerp(this.tp, q); this.ct.lerp(this.tt, q); this.shake = Math.max(0, this.shake - dt * 3.2); this.drift += dt; const s = save().set.calm ? 0 : this.shake * 0.35, w = Math.sin(this.drift * 0.5) * 0.12; this.look(dt);
-    const P = this.orbit(this.op.copy(this.cp)), L = this.orbit(this.ot.copy(this.ct)); this.cam.position.set(P.x + w + rnd(s), P.y + rnd(s), P.z); this.cam.lookAt(L.x + rnd(s * 0.4), L.y, L.z); this.cam.updateMatrixWorld(); U.hero.value.copy(this.v.get(this.ally)?.a.p ?? this.ct);
+    const P = this.orbit(this.op.copy(this.cp)), L = this.orbit(this.ot.copy(this.ct)); this.cam.position.set(P.x + w + rnd(s), P.y + rnd(s), P.z); this.cam.lookAt(L.x + rnd(s * 0.4), L.y, L.z);
+    const K = this.kick; if (K.v > 0.004 || Math.abs(K.z) > 0.004) { K.t += dt; K.v *= Math.exp(-4.6 * dt); K.z += ((K.v > 0.004 && K.z > 0 ? 0 : K.z) - K.z) * (1 - Math.exp(-5.5 * dt)); const o = Math.cos(K.t * 44) * K.v; this.cam.translateX(o * K.x * 0.3); this.cam.translateY(o * K.y * 0.3 + Math.sin(K.t * 61) * K.v * 0.1); this.cam.rotateZ(Math.cos(K.t * 31) * K.v * 0.045); const f = 50 - 11 * K.z; if (this.cam.fov !== f) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } } else if (this.cam.fov !== 50) { K.v = K.z = 0; this.cam.fov = 50; this.cam.updateProjectionMatrix(); }
+    this.cam.updateMatrixWorld(); U.hero.value.copy(this.v.get(this.ally)?.a.p ?? this.ct);
     for (const x of this.v.values()) { const al = x.a.u.alpha; al.value += ((this.solo && !this.solo.has(x.u.uid) && x.u.side === 0 ? 0 : 1) - al.value) * (1 - Math.exp(-14 * dt)); x.a.group.visible = al.value > 0.4 && (x.a.u.gone.value as number) < 1; x.a.update(dt); if (x.aura && !x.u.dead && x.a.group.visible) auraStand(this.fx, x.a.p, x.aura, x.ac, dt, x.h, this.sim.active === x.u); if (x.u.frozen && Math.random() < dt * 6) this.fx.add('shard', x.a.p.clone().add(new V(rnd(1.2), Math.random() * x.h, 0.2)), '#8fb6ff', { s0: 0.4, s1: 0.1, d: 0.6 }); for (const b of x.u.buffs) if (b.k === 'dot' && Math.random() < dt * 4) this.fx.add(ELFX[b.el ?? 'nerofumo'], x.a.p.clone().add(new V(rnd(1), Math.random() * x.h, 0.2)), ELEMENTS[b.el ?? 'nerofumo'].fx, { s0: 0.1, s1: 0.3, d: 0.7, v: [0, 1, 0] }); }
-    for (const t of this.tears) t.update(dt); this.fx.update(dt, this.cam); if ((this.hudT += dt) > 0) { this.hudT = 0; this.place(); }
+    for (const t of this.tears) t.update(dt); for (const t of this.cracks) t.update(dt); this.dark.update(dt); this.fx.update(dt, this.cam); if ((this.hudT += dt) > 0) { this.hudT = 0; this.place(); }
   }
   focus(): [THREE.Vector3, number] { return [this.fc.set(0.1, 0.8, -0.2), 5.6]; } private fc = new V(); private tv = new V();
   dispose() { for (const x of this.v.values()) x.a.dispose(); this.scene.traverse(o => (o as THREE.Mesh).geometry?.dispose?.()); }
@@ -207,19 +210,36 @@ export class BattleView implements View {
     for (const x of all) { if (x.t === 'act') { G.push(g = { act: x, rest: [] }); continue; } if (x.t === 'hit') g = [...G].reverse().find(q => q.act.u === x.from) ?? g; g.rest.push(x); }
     const a = this.v.get(e.u)!, calm = save().set.calm, ours = (x: Ev) => !('u' in x) || !this.v.get(x.u)?.u.side, foes = e.targets.map(t => this.v.get(t)!).filter(x => x?.u.side), hits = G[0].rest.filter(x => x.t === 'hit'), of = (f: Vu) => hits.filter(h => h.u === f.u.uid), hurt = foes.filter(f => of(f).length);
     if (hurt.length) {
+      const over = (n: number) => { for (const f of hurt) f.a.group.traverse(o => { o.renderOrder += n; }); }; if (!calm) { over(11); this.update(0); /* the camera has just been put there: measure from where it is */ const far = Math.max(...hurt.map(f => -this.tv.copy(f.home).applyMatrix4(this.cam.matrixWorldInverse).z)) + 1.1, c = this.cam; this.dark.dim(0.66, Math.min(0.999, (c.far + c.near) / (c.far - c.near) - 2 * c.far * c.near / ((c.far - c.near) * far))); }
       await this.ms(150); const wide = hurt.length > 1 ? 1.6 : 1.62;
       await Promise.all(hurt.map(async (f, i) => {
         await this.ms(i * 90); const at = f.a.bone('C_Chest', new V()), T = this.tears[i], tilt = 0.17 + rnd(0.06), dead = G[0].rest.some(x => x.t === 'ko' && x.u === f.u.uid);
-        sfx('slash', 0.8); if (T) T.start(this.cam, at, 0.36 * f.h, Math.min(7.6, f.h * wide), tilt, f.a.u, calm ? 0 : 0.11 * f.h, dead); await this.ms(OPEN * 1000); this.wound(f, of(f), at, tilt, !T, hurt.length > 1);
+        sfx('slash', 0.8); if (T) T.start(this.cam, at, 0.36 * f.h, Math.min(7.6, f.h * wide), tilt, f.a.u, calm ? 0 : 0.11 * f.h, dead); await this.ms(OPEN * 1000); this.wound(f, of(f), at, tilt, !T, hurt.length > 1); if (!calm) this.shatter(f, at, tilt, hurt.length > 1, i);
       }));
-      if (!calm) { const s = this.stage.timeScale; this.stage.timeScale = 0.05; await wait(95); this.stage.timeScale = s; } const t0 = performance.now();
+      if (!calm) { // two impact frames while time stands still: white on black, then black on red. Then the dark breaks up and the field comes back
+        const s = this.stage.timeScale, m = hurt[0].a.bone('C_Chest', new V()).project(this.cam), ink = (a: string, b: string) => this.dark.frame(a, b, hurt.length > 1 ? 0.5 : m.x * 0.5 + 0.5, m.y * 0.5 + 0.5, this.cam.aspect); this.stage.timeScale = 0.05;
+        ink('#120d14', '#f4ead6'); for (const f of hurt) f.a.flash('#ffffff', 1); await wait(65); ink('#e5342b', '#120d14'); for (const f of hurt) f.a.flash('#120d14', 1); await wait(75); ink('#120d14', '#e5342b'); this.dark.go(); this.stage.timeScale = s; }
+      const t0 = performance.now(); if (!calm) void this.bleed(hurt);
       await this.ms(570); const kos: Promise<void>[] = []; for (const x of G[0].rest) if (!ours(x) && x.t !== 'hit') { if (x.t === 'ko') kos.push(this.one(x, true)); else if (!('u' in x && this.v.get(x.u)?.u.dead)) await this.one(x, true); } await Promise.all(kos);
-      await this.ms(Math.max(0, (END - OPEN) * 1000 - (performance.now() - t0) * this.stage.timeScale)); this.solo = undefined; this.wide(6);
+      await this.ms(Math.max(0, (END - OPEN) * 1000 - (performance.now() - t0) * this.stage.timeScale)); if (!calm) over(-11); this.solo = undefined; this.wide(6);
     } else { this.solo = undefined; sfx('buff'); this.fx.add('ring', a.home.clone().setY(0.1), a.col, { s0: 0.6, s1: 4, d: 0.6, flat: true }); }
     const mine = G[0].rest.filter(ours); if (mine.some(x => 'u' in x)) { await this.ms(hurt.length ? 260 : 120); for (const x of mine) await this.one(x, true); await this.ms(300); }
     for (const q of G.slice(1)) if (!q.act.targets.every(t => this.v.get(t)?.a.u.gone.value)) await this.action(q.act, q.rest);
     this.sync();
   }
+  /** Everything that flies when it opens: thin cuts that crack out of the first, ink, letters and paper thrown at the lens, a wave on the ground, the whole screen shoved along the line. */
+  private shatter(d: Vu, at: THREE.Vector3, tilt: number, many: boolean, i: number) {
+    const k = d.h / 1.75, Q = this.cam.quaternion, R = new V(1, 0, 0).applyQuaternion(Q), U2 = new V(0, 1, 0).applyQuaternion(Q), F = new V(0, 0, 1).applyQuaternion(Q), c = Math.cos(tilt), s = Math.sin(tilt), along = (u: number, o: number, f = 0.5) => at.clone().addScaledVector(R, u * c - o * s).addScaledVector(U2, u * s + o * c).addScaledVector(F, f * d.h * 0.6), fly = (x: number, y: number, z: number): [number, number, number] => [R.x * x + U2.x * y + F.x * z, R.y * x + U2.y * y + F.y * z, R.z * x + U2.z * y + F.z * z];
+    this.kick = { v: many ? 0.75 : 1, t: 0, z: many ? 0.5 : 1, x: c, y: s }; this.shake = Math.max(this.shake, many ? 1.2 : 1.6);
+    this.ui.animate([0, 1, 2, 3, 4, 5, 6].map(n => ({ translate: `${((n % 2 ? 1 : -1) * 0.34 * (1 - n / 6)).toFixed(3)}rem ${((n % 2 ? -1 : 1) * 0.1 * (1 - n / 6)).toFixed(3)}rem` })), { duration: 340 });
+    for (const [n, a, w, o] of (many ? [[i, -0.17, 0.62, -0.24]] : [[0, 0.13, 0.95, 0.24], [1, -0.16, 1.05, -0.24], [2, 0.2, 0.6, -0.44], [3, -0.08, 0.55, 0.44]]) as [number, number, number, number][]) void this.ms(20 + n % 4 * (many ? 0 : 46)).then(() => this.cracks[n % 4]?.start(this.cam, along(rnd(0.5) * k, o * d.h), 0.3 * d.h, w * d.h * 1.35, tilt + a + rnd(0.08), undefined, 0, false, true));
+    const N = many ? 16 : 40; for (let j = 0; j < N; j++) { const u = rnd(2.4) * k, o = j % 2 ? 1 : -1, v = 2.5 + Math.random() * 5, q = j % 8; this.fx.add(q < 3 ? 'drop' : q < 5 ? 'shard' : q < 7 ? 'glyph' : 'page', along(u, o * 0.12 * k), q < 2 ? '#120d14' : q < 4 ? '#e5342b' : q === 4 ? '#ffffff' : q === 5 ? '#e5342b' : '#f4ead6', { s0: (0.14 + Math.random() * 0.26) * k, s1: 0.04, d: 0.5 + Math.random() * 0.55, g: -10, r: Math.random() * 6, vr: rnd(20), v: fly(u * 3.2, o * v, Math.random() * 3) }); }
+    for (let j = 0; j < (many ? 2 : 5); j++) { const o = j % 2 ? 1 : -1; this.fx.add('page', along(o * (0.7 + Math.random() * 0.6) * k, rnd(1) * k), '#f4ead6', { s0: 0.2 * k, s1: 0.42 * k, d: 0.5 + Math.random() * 0.2, g: -3, r: Math.random() * 6, vr: rnd(16), fade: false, v: fly(o * (1.4 + Math.random() * 2), rnd(5), 8 + Math.random() * 3) }); } // these pass right by the lens
+    for (let j = 0; j < (many ? 3 : 6); j++) this.fx.add('line', along(rnd(3) * k, (j % 2 ? 1 : -1) * (0.42 + Math.random() * 0.6) * k), j % 3 ? '#f4ead6' : '#e5342b', { s0: (1.2 + Math.random() * 1.6) * k, s1: 0.4, d: 0.22 + Math.random() * 0.14, r: tilt + rnd(0.12), v: fly((j % 2 ? 1 : -1) * 13 * c, (j % 2 ? 1 : -1) * 13 * s, 0) });
+    const G = d.home.clone().setY(0.07); this.fx.add('ring', G, '#f4ead6', { s0: 0.6 * k, s1: 6.5 * k, d: 0.5, flat: true }); this.fx.add('ring', G, '#e5342b', { s0: 0.3 * k, s1: 4.6 * k, d: 0.62, flat: true });
+  }
+  /** While it stays open, it runs: red drops down, letters and embers up. */
+  private async bleed(L: Vu[]) { const at = L.map(f => f.a.bone('C_Chest', new V())), n = L.length > 1 ? 1 : 3; for (let i = 0; i < 13; i++) { await this.ms(42); L.forEach((f, j) => { const k = f.h / 1.75; for (let q = 0; q < n; q++) { const u = i % 3 === q % 3; this.fx.add(u ? (q ? 'glyph' : 'cross') : 'drop', at[j].clone().add(new V(rnd(2) * k, rnd(0.2), 0.5 * k)), u ? (i % 2 ? '#e5342b' : '#f4ead6') : '#e5342b', { s0: (0.1 + Math.random() * 0.12) * k, s1: 0, d: 0.6 + Math.random() * 0.4, g: u ? 1.5 : -8, r: u ? Math.random() * 6 : 0, vr: u ? rnd(8) : 0, v: [rnd(1.2), u ? 1.2 + Math.random() * 1.4 : 0.2, 0.3] }); } }); } }
   /** The tear opens: that is the moment it hurts. Everything the Ultimate did to this foe, in one figure. */
   private wound(d: Vu, h: Extract<Ev, { t: 'hit' }>[], at: THREE.Vector3, tilt: number, bare: boolean, many: boolean) {
     const crit = h.some(x => x.crit), sum = h.reduce((n, x) => n + x.dmg, 0), k = d.h / 1.75; d.a.flash('#ffffff', 1); if (d.a.anim.clip !== 'ko') d.a.anim.play('mobHit'); if (bare) this.fx.slash(at, '#e5342b', tilt, 4 * k);

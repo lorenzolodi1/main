@@ -49,3 +49,13 @@ Vale per tutte le Ultimate d'attacco, con o senza video (`verdict`, `wound`, `st
 - Una riga rossa per ogni bersaglio (`src/gfx/tear.ts`, immagine `packs/art/tear.webp`: sopra lo squarcio, sotto il rosso che scorre dentro). Il danno arriva quando si apre, in un solo numero con il totale. La metà alta del corpo scivola lungo il taglio (`cutN`, `cutS` in `src/chara/ink.ts`).
 - Le Ultimate di supporto non hanno la riga: gli effetti compaiono sugli alleati, senza ripetere il gesto.
 - La risposta di un compagno (per esempio Caslon quando un nemico va in Break) resta un attacco normale, dopo lo squarcio.
+
+### Quello che esplode intorno (`shatter`, `bleed`, `Blackout`)
+
+1. Mentre la riga si disegna, il mondo dietro al nemico si spegne (`Blackout.dim`).
+2. All'apertura il tempo quasi si ferma per 140 ms: due fotogrammi d'impatto, nemico bianco su nero, poi nero su rosso, con le linee di forza.
+3. Scossa: spinta lungo il taglio, torsione e zoom della camera (`kick`), più uno scossone all'interfaccia.
+4. Tagli sottili accanto a quello principale, inchiostro, lettere e carta verso lo schermo, due onde a terra. Finché resta aperto cola rosso.
+5. Il buio se ne va a puntini, come un retino di stampa.
+
+Con più bersagli ogni nemico ha meno particelle. Con "effetti ridotti" restano solo riga, squarcio e numero, senza lampi né scosse. Il buio è un solo piano senza immagini, e gli alleati non sono disegnati: il fotogramma pesa meno di uno normale di battaglia.
