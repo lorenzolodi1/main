@@ -14,13 +14,13 @@ export function palTex(M: Mat[], old?: THREE.DataTexture): THREE.DataTexture {
 export interface Light { dir: THREE.Vector3; key: THREE.Color; amb: THREE.Color; rim: THREE.Color; rimDir: THREE.Vector3; ink: THREE.Color; fog: THREE.Color; fogN: number; fogF: number }
 export const newLight = (): Light => ({ dir: new THREE.Vector3(-0.42, 0.62, 0.72).normalize(), key: new THREE.Color(1, 1, 1), amb: new THREE.Color(1, 1, 1), rim: lin('#ff4a3a'), rimDir: new THREE.Vector3(0.9, 0.25, -0.5).normalize(), ink: lin('#09060c'), fog: new THREE.Color(0, 0, 0), fogN: 1e3, fogF: 2e3 });
 const VS = `
-attribute vec4 onor; attribute vec4 ids; attribute vec2 fuv; varying vec3 vN,vV,vB,vW; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS; varying vec3 vP; uniform mat4 shM; uniform vec3 lDir; uniform vec4 lamps[8]; uniform vec3 lampC[8];
+attribute vec4 onor; attribute vec4 ids; attribute vec2 fuv; varying vec3 vN,vV,vB,vW; varying vec4 vI; varying vec2 vU; varying float vL; varying vec4 vS; varying vec3 vP; uniform mat4 shM; uniform vec4 cutN; uniform vec3 cutS; uniform vec3 lDir; uniform vec4 lamps[8]; uniform vec3 lampC[8];
 #include <common>
 #include <skinning_pars_vertex>
 void main(){ vB=position; vI=ids; vU=fuv; vL=onor.w;
  mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w);
  mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw; vec4 p=m*vec4(position,1.); vec3 n=mat3(m)*normal;
- vec4 w=vec4(p.xyz,1.); vN=normalize(n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.&&ids.x<201.5?lDir*.045:vec3(0.)),1.); vP=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-w.xyz; float r=length(d)/lamps[i].w; if(r<1.) vP+=lampC[i]*(1.-r)*(1.-r)*max(0.,dot(vN,d/length(d))+.15); } gl_Position=projectionMatrix*viewMatrix*w; }`;
+ vec4 w=vec4(p.xyz,1.); float cs=smoothstep(-.04,.04,dot(w.xyz,cutN.xyz)-cutN.w); w.xyz+=cutS*cs; vN=normalize(n); vW=w.xyz; vV=cameraPosition-w.xyz; vS=shM*vec4(w.xyz+vN*.018+(ids.x>199.&&ids.x<201.5?lDir*.045:vec3(0.)),1.); vP=vec3(0.); for(int i=0;i<8;i++){ vec3 d=lamps[i].xyz-w.xyz; float r=length(d)/lamps[i].w; if(r<1.) vP+=lampC[i]*(1.-r)*(1.-r)*max(0.,dot(vN,d/length(d))+.15); } gl_Position=projectionMatrix*viewMatrix*w; }`;
 export const FS_COMMON = `
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
@@ -55,11 +55,11 @@ void main(){
  if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; if(q<gone*1.15+.07) o=mix(vec3(1.),rim,.5); }
  gl_FragColor=vec4(o,1.)*alpha; }`;
 const OVS = `
-attribute vec4 onor; attribute vec4 ids; varying vec3 vB; varying float vD,vH; uniform float width,gone; uniform vec2 res,off;
+attribute vec4 onor; attribute vec4 ids; varying vec3 vB; varying float vD,vH; uniform float width,gone; uniform vec2 res,off; uniform vec4 cutN; uniform vec3 cutS;
 #include <common>
 #include <skinning_pars_vertex>
 void main(){ vB=position; mat4 bx=getBoneMatrix(skinIndex.x),by=getBoneMatrix(skinIndex.y),bz=getBoneMatrix(skinIndex.z),bw=getBoneMatrix(skinIndex.w); mat4 m=skinWeight.x*bx+skinWeight.y*by+skinWeight.z*bz+skinWeight.w*bw;
- vec4 p=m*vec4(position,1.); vec3 n=normalize(mat3(viewMatrix)*mat3(m)*onor.xyz); vec4 v=viewMatrix*vec4(p.xyz,1.); float d=-v.z; float w=width*onor.w*(.72+.5*sin(position.x*31.+position.y*23.+position.z*27.)*.5+.14); 
+ vec4 p=m*vec4(position,1.); float cs=smoothstep(-.04,.04,dot(p.xyz,cutN.xyz)-cutN.w); p.xyz+=cutS*cs; vec3 n=normalize(mat3(viewMatrix)*mat3(m)*onor.xyz); vec4 v=viewMatrix*vec4(p.xyz,1.); float d=-v.z; float w=width*onor.w*(.72+.5*sin(position.x*31.+position.y*23.+position.z*27.)*.5+.14); 
  vec4 c=projectionMatrix*v; vec2 e=(projectionMatrix*vec4(n,0.)).xy; float el=length(n.xy); e=length(e)>1e-5?normalize(e*res)*smoothstep(.04,.5,el):vec2(0.); c.xy+=(e*w+off)/res*2.*c.w; c.z+=(ids.x>199.&&ids.x<201.5?.0028:.00012)*c.w; vH=onor.w<.02?1.:0.; vD=d; gl_Position=c; }`;
 const OFS = `precision highp float; varying vec3 vB; varying float vD,vH; uniform vec3 ink,fog,flashC; uniform vec2 fogR; uniform float gone,alpha,fl; ${FS_COMMON} void main(){ if(vH>.02) discard; if(gone>0.){ float q=n3(vB*22.)*.7+n3(vB*60.)*.3+(1.-vB.y*.5)*.12; if(q<gone*1.15) discard; } gl_FragColor=vec4(mix(mix(ink,fog,smoothstep(fogR.x,fogR.y,vD)),flashC,fl),1.)*alpha; }`;
 export type U = Record<string, THREE.IUniform>;
@@ -68,8 +68,8 @@ export interface ViewU { u: U; o: U; light: Light }
 export function viewU(light = newLight()): ViewU { return { light, u: { lDir: { value: light.dir }, key: { value: light.key }, amb: { value: light.amb }, rim: { value: light.rim }, rimDir: { value: light.rimDir }, ink: { value: light.ink }, fog: { value: light.fog }, fogR: { value: new THREE.Vector2(1e3, 2e3) }, dotS: { value: 2 }, time: { value: 0 }, shT: { value: null }, shM: { value: new THREE.Matrix4() }, shOn: { value: 0 }, hatch: { value: 1 }, lamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0.01)) }, lampC: { value: Array.from({ length: 8 }, () => new THREE.Color(0, 0, 0)) } }, o: { width: { value: 2.2 }, res: { value: new THREE.Vector2(1, 1) } } }; }
 const NIL = new THREE.Vector2();
 export function inkMats(v: ViewU, pal: THREE.Texture, face: THREE.Texture, headC: THREE.Vector3) {
-  const own: U = { pal: { value: pal }, face: { value: face }, headC: { value: headC }, gone: { value: 0 }, dim: { value: 0 }, alpha: { value: 1 }, emi: { value: 0 }, flash: { value: new THREE.Vector4(1, 1, 1, 0) }, tint: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const own: U = { pal: { value: pal }, face: { value: face }, headC: { value: headC }, gone: { value: 0 }, dim: { value: 0 }, alpha: { value: 1 }, emi: { value: 0 }, flash: { value: new THREE.Vector4(1, 1, 1, 0) }, tint: { value: new THREE.Vector4(0, 0, 0, 0) }, /** a plane, and how far what lies above it has slipped: the one struck by an Ultimate */ cutN: { value: new THREE.Vector4(0, 1, 0, 1e3) }, cutS: { value: new THREE.Vector3() } };
   const main = new THREE.ShaderMaterial({ uniforms: { ...v.u, ...own }, vertexShader: VS, fragmentShader: FS, side: THREE.FrontSide });
-  const line = new THREE.ShaderMaterial({ uniforms: { ...v.o, off: { value: NIL }, ink: v.u.ink, fog: v.u.fog, fogR: v.u.fogR, gone: own.gone, alpha: own.alpha, flashC: { value: new THREE.Color(1, 1, 1) }, fl: { value: 0 } }, vertexShader: OVS, fragmentShader: OFS, side: THREE.BackSide });
+  const line = new THREE.ShaderMaterial({ uniforms: { ...v.o, off: { value: NIL }, ink: v.u.ink, fog: v.u.fog, fogR: v.u.fogR, gone: own.gone, alpha: own.alpha, cutN: own.cutN, cutS: own.cutS, flashC: { value: new THREE.Color(1, 1, 1) }, fl: { value: 0 } }, vertexShader: OVS, fragmentShader: OFS, side: THREE.BackSide });
   return { main, line, own };
 }

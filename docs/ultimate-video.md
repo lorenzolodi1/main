@@ -40,3 +40,12 @@ Finali a 1080p: `150a7068-6303-4d50-ae5a-21f3cfb0c527` e `2f43764b-064b-4527-940
 Voce piatta, quasi apatica: `rigo_ult` è fatta a parte, in due pezzi, e `voices.py` non la deve rigenerare.
 
 Se il dispositivo non può mostrare il video, o in modalità calma, resta il comportamento di prima.
+
+## Dopo il video: lo squarcio
+
+Vale per tutte le Ultimate d'attacco, con o senza video (`verdict`, `wound`, `stand` in `src/battle/view.ts`).
+
+- Chi lancia l'Ultimate non torna in scena a colpire: il danno l'ha già fatto il video. Nessun alleato si vede finché i danni non sono finiti.
+- Una riga rossa per ogni bersaglio (`src/gfx/tear.ts`, immagine `packs/art/tear.webp`: sopra lo squarcio, sotto il rosso che scorre dentro). Il danno arriva quando si apre, in un solo numero con il totale. La metà alta del corpo scivola lungo il taglio (`cutN`, `cutS` in `src/chara/ink.ts`).
+- Le Ultimate di supporto non hanno la riga: gli effetti compaiono sugli alleati, senza ripetere il gesto.
+- La risposta di un compagno (per esempio Caslon quando un nemico va in Break) resta un attacco normale, dopo lo squarcio.

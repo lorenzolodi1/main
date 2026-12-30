@@ -9,6 +9,7 @@ export const PACKS: Record<string, number> = {
   'art/rigo.face.webp': require('./assets/packs/art_rigo_face_webp.pk'),
   'art/rigo.map.webp': require('./assets/packs/art_rigo_map_webp.pk'),
   'art/rigo.webp': require('./assets/packs/art_rigo_webp.pk'),
+  'art/tear.webp': require('./assets/packs/art_tear_webp.pk'),
   'chara/alda.bin': require('./assets/packs/chara_alda_bin.pk'),
   'chara/asterisco.bin': require('./assets/packs/chara_asterisco_bin.pk'),
   'chara/barrato.bin': require('./assets/packs/chara_barrato_bin.pk'),
