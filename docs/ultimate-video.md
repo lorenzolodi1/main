@@ -39,6 +39,13 @@ Carica ("I'm taking my name—"), occhio ("back."), scatto fulmineo dall'alto in
 Finali a 1080p: `150a7068-6303-4d50-ae5a-21f3cfb0c527` e `2f43764b-064b-4527-9404-20cd7d98b9a9`. Lo scatto parte allargato (90%) perché si vedano sia Rigo sia il manichino.
 Voce piatta, quasi apatica: `rigo_ult` è fatta a parte, in due pezzi, e `voices.py` non la deve rigenerare.
 
+## Alda, The Index of Names
+
+Durata 6,5 secondi, come Rigo. Bozza in attesa di approvazione: `c06d7c77-2fb2-4e4f-b5b3-c43c674403df` dalla lettura al volo dentro la lacrima, `091c8e38-861b-457a-aec1-de6cd253fd1f` per il finale. La giunta è lo schermo tutto blu.
+Montaggio: `python3 game/tools/cut_alda.py <prima parte> <finale> <uscita.mp4>`, con gli stessi indici per la bozza e per il 1080p.
+Regole sue: mai uno stacco sul viso, la camera ci vola dentro. Lacrime come un liquido che cola, mai gocce tonde. Dopo la lacrima si è dall'altra parte: nemici e Alda di schiena. Tante esplosioni in crescendo, poi una enorme.
+Battute: "I have read every one of your names." / "I have looked for the grief. There is none." / "Now disappear." (sul blu).
+
 Se il dispositivo non può mostrare il video, o in modalità calma, resta il comportamento di prima.
 
 ## Dopo il video: lo squarcio
