@@ -6,7 +6,8 @@ import { Hub } from './world/hub';
 import { RoamUI } from './world/roamui';
 import type { Spot } from './world/roam';
 import { Run, type Mode } from './run';
-import { EVIDENCE, NPCS, STEPS } from './data/story';
+import { EVIDENCE, NPCS, STEPS, type Line } from './data/story';
+import { FIRST, TALK } from './data/talk';
 import { HOME_AT, spotOf } from './ui/evidence';
 import { CHAR } from './data/characters';
 import { DAILY, TEST_FUNDS } from './data/economy';
@@ -78,28 +79,29 @@ const openJournalR = () => { openJournal(); later(); };
 /** Quando si chiude l'ultima schermata il Vicolo si aggiorna (squadra, costumi, notifiche). */
 function later() { const h = hub; if (!h) return; h.locked = true; const iv = setInterval(() => { if (depth()) return; clearInterval(iv); h.locked = false; if (hub === h) { if (stale) void toHub(); else refresh(); if (save().step === 'first_pull' && (save().pity.evento?.total ?? 0) > 0) void afterPull(); } }, 120); }
 function menu(k: string) { ({ journal: openJournal, roster: () => openRoster(new URLSearchParams(location.search).has('ch') ? { id: new URLSearchParams(location.search).get('ch')! } : {}), team: openTeam, gacha: () => gacha(), atelier: () => atelier(), shop: openShop, options: () => openOptions(() => stage.size(true)) } as Record<string, () => void>)[k]?.(); later(); }
-function gacha() { if (!done('meet_caslon')) { void small('caslon', 'Do not touch it. It has hold of someone. Speak with me first.'); return; } save().pity.evento ??= newPity(); openGacha(() => music('hub')); later(); }
+function gacha() { if (!done('meet_caslon')) { void small('caslon', 'Please do not touch the lever yet. The Press takes as much as it gives. Come and talk to me first.'); return; } save().pity.evento ??= newPity(); openGacha(() => music('hub')); later(); }
 function atelier() { openAtelier(() => music('hub'), () => { openRoster({ id: save().team[0], tab: 'costumi' }); }); later(); }
-async function small(who: string, t: string, choices?: string[]) { const h = hub!; h.locked = true; h.zoomT = 0.74; const c = await talk({ bg: 'hub', lines: [[who, 'neutral', t]] }, { world: true, choices }); h.zoomT = 1; h.locked = false; return c; }
-async function afterPull() { setStep('brief'); await small('caslon', 'There. Somewhere behind you, someone has just started breathing again. Do not ask them what they saw. Go to Alda. She has read the first page.'); }
+async function small(who: string | readonly Line[], t = '', choices?: string[]) { const h = hub!; h.locked = true; h.zoomT = 0.74; const c = await talk({ bg: 'hub', lines: typeof who === 'string' ? [[who, 'neutral', t]] : who }, { world: true, choices }); h.zoomT = 1; h.locked = false; return c; }
+async function afterPull() { setStep('brief'); await small('caslon', 'There. Behind you, someone has just started breathing again. Let them rest before you ask them anything. Alda wants to see you: she has found something in the Index.'); }
 async function meet(id: string) {
   const S = save(), h = hub!; if (h.locked) return; h.locked = true; const full = async (sc: string) => { await scene(sc); if (!S.seen.includes(sc)) S.seen.push(sc); h.locked = false; };
   if (id === 'bodo' && S.step === 'meet_bodo') { await full('hub1'); join('bodo'); setStep('meet_caslon'); toast(`${icon('star')} Bodo joins the party`, 'gold'); sfx('r4'); return; }
   if (id === 'caslon' && S.step === 'meet_caslon') { await full('caslon1'); setStep('first_pull'); return; }
   if (id === 'alda' && S.step === 'brief') { await full('missione1'); setStep('run1'); return; }
   if (id === 'alda' && S.step === 'debrief') { await full('ritorno1'); setStep('boss'); return; }
-  h.locked = false; const n = NPCS.find(x => x.id === id), T: Record<string, string[]> = { bodo: ['I set one place too many tonight. I am leaving it. It might not be a mistake.', 'When it rains the lead aches. It aches in the shape of a hand, holding on.'], alda: ['Six pages of the Index today. Here I ought to feel tired.', 'When one of them kneels, do not kneel with it. That is how we lost Agnes\'s friend.'], caslon: ['I am in mourning. It would take too long to say for whom, so I wear it for all of them.', 'Signature Points belong to the whole party. Someone else always pays for the one you waste.'] };
-  const L = n?.talk ?? T[id] ?? [CHAR[id].quote], line = L[talkN++ % L.length], role = n?.role, c = await small(id, line, role ? [role === 'shop' ? 'Show me' : role === 'atelier' ? 'Enter the Atelier' : 'Read the Gazette', 'Leave'] : undefined);
+  h.locked = false; const n = NPCS.find(x => x.id === id), t = TALK[id] ?? { say: [CHAR[id].quote], chat: [] }, early = S.step === 'meet_bodo' || (id === 'caslon' && !done('meet_caslon'));
+  let L: readonly Line[] = [[id, 'neutral', early && FIRST[id] ? FIRST[id] : t.say[talkN++ % t.say.length]]]; if (!early && S.team[0] === 'rigo') { const i = t.chat.findIndex((_, i) => !S.seen.includes(`c_${id}${i}`)); if (i >= 0) { L = t.chat[i]; S.seen.push(`c_${id}${i}`); commit(); } }
+  const role = n?.role, c = await small(L, undefined, role ? [role === 'shop' ? 'Show me' : role === 'atelier' ? 'Enter the Atelier' : 'Read the Gazette', 'Leave'] : undefined);
   if (c === 0) { if (role === 'shop') menu('shop'); else if (role === 'atelier') atelier(); else openJournalR(); }
 }
 // ------------------------------------------------ partenze
 async function portal() {
-  const S = save(); if (!done('brief')) { void small(done('meet_bodo') ? 'alda' : 'bodo', 'People have gone through that arch without a word to anyone. There were more of us then. Hear us out first.'); return; }
+  const S = save(); if (!done('brief')) { void small(done('meet_bodo') ? 'alda' : 'bodo', 'Not through there, not yet. People used to go down without telling anyone, and we never saw them again. Hear us out first, and then we will go together.'); return; }
   const h = hub!; if (h.locked) return; h.locked = true; const lv = Math.round(S.team.reduce((a, t) => a + S.chars[t].lvl, 0) / S.team.length), boss = S.step === 'boss', first = S.step === 'run1', m = await new Promise<Mode | undefined>(r => {
     const s = sheet($('#top'), `<h2>The Margin</h2><p>Party: <b>${S.team.map(t => esc(CHAR[t].name)).join(', ')}</b>, average level <b>${lv}</b>.</p>${first ? '<button class="btn red" data-m="run1">First descent · 4 rooms</button>' : `${boss || done('boss') ? `<p>${boss ? 'Minio waits at the bottom. Recommended: <b>level 5</b> or higher, with the right Glosses.' : 'Minio is back in his chair. Gilded names do not come off easily.'}</p><button class="btn red" data-m="boss">The Struck District · Minio</button><div style="height:.24rem"></div>` : ''}<button class="btn ${boss ? 'bone' : 'red'}" data-m="free">Open descent · 6 rooms</button>`}<div style="height:.24rem"></div><button class="btn ink" data-m="team">Change party</button>`); let ok = false; const fin = (x?: Mode) => { if (!ok) { ok = true; s.close(); r(x); } };
     s.el.querySelectorAll<HTMLElement>('[data-m]').forEach(b => tap(b, () => { if (b.dataset.m === 'team') { fin(); menu('team'); } else fin(b.dataset.m as Mode); })); const iv = setInterval(() => { if (!s.el.isConnected) { clearInterval(iv); fin(); } }, 150);
   });
   if (!m) { if (!depth()) h.locked = false; return; } ui?.unmount(); hub = undefined; const res = await new Run(stage, m).go();
-  if (res === 'win' && m === 'run1' && S.step === 'run1') S.step = 'debrief'; if (res === 'win' && m === 'boss' && S.step === 'boss') S.step = 'free'; commit(); await toHub('Galley Alley'); if (res === 'lose') void small('bodo', 'I carried you up. Do not ask how many trips. Use your Drafts, level up, then we go down again.');
+  if (res === 'win' && m === 'run1' && S.step === 'run1') S.step = 'debrief'; if (res === 'win' && m === 'boss' && S.step === 'boss') S.step = 'free'; commit(); await toHub('Galley Alley'); if (res === 'lose') void small('bodo', 'Easy, you are home. I carried you up. Get some rest, use your Drafts to grow stronger, and we will try again when you can stand.');
 }
 async function stampLogin(L: { n: number; piombini: number }) { sfx('r4'); const s = screen(`<div class="veil" style="z-index:0"></div><div class="lgn"><div class="lh">${ransom('Signed copy', { cls: 'pop', bare: 0 })}</div><p class="el">Day ${L.n} of 7. Tomorrow: ${DAILY.login[L.n % 7]} Sorts.</p><div class="week">${DAILY.login.map((v, i) => `<div class="${i < L.n ? 'on' : ''} ${i === L.n - 1 ? 'now' : ''}"><small>${i + 1}</small>${icon('sort')}<b>${v}</b></div>`).join('')}</div><button class="btn red">Take ${icon('sort')} ${L.piombini}</button></div>`, 'dlg', { back: () => r0?.() }); s.el.querySelector('.back')?.remove(); let r0: (() => void) | undefined; await new Promise<void>(r => { r0 = r; tap($('.btn', s.el), () => r(), 'coin'); }); s.close(); await wait(200); }

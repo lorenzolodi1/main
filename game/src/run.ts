@@ -6,7 +6,8 @@ import { Prop } from './world/set';
 import { Room, THEMES, type Foe, type RoomKind } from './world/room';
 import { RoamUI } from './world/roamui';
 import { BattleView, results } from './battle/view';
-import { GLOSSES, type Gloss } from './data/story';
+import { GLOSSES, type Gloss, type Line } from './data/story';
+import { REST, REST_ALONE } from './data/talk';
 import { leave } from './ui/evidence';
 import { REWARD, CUR, type Cur } from './data/economy';
 import { commit, pay, save } from './core/save';
@@ -21,13 +22,13 @@ import { buzz, music, sfx } from './core/audio';
 
 export type Mode = 'run1' | 'free' | 'boss';
 const KIND: Record<RoomKind | 'exit', { name: string; icon: string; col: string }> = { fight: { name: 'Battle', icon: 'sword', col: '#e5342b' }, elite: { name: 'Elite', icon: 'skull', col: '#8a3fc4' }, boss: { name: 'Minio', icon: 'crown', col: '#e3b04b' }, event: { name: 'Someone', icon: 'talk', col: '#3b66e8' }, shop: { name: 'Peddler', icon: 'bag', col: '#219c84' }, rest: { name: 'Rest', icon: 'heart', col: '#7fd0c0' }, exit: { name: 'Return to the Alley', icon: 'gate', col: '#f4ead6' } };
-interface Ev0 { who: string; fig: string; text: string; ch: [string, string][] }
+interface Ev0 { who: string; fig: string; text: string[]; ch: [string, string][] }
 /** Incontri: piccole storie con una scelta. L'effetto è una chiave letta da `resolve`. */
 const EVENTS: Ev0[] = [
-  { who: 'pia', fig: 'npc_pia', text: 'Six years I have walked down here on the day I do not know the name of. I bring flowers. I put them where it hurts most. Would you hold these while I look?', ch: [['Look with her', 'gloss'], ['Pay for the flowers', 'pay200:gloss2'], ['Take her home', 'heal25']] },
-  { who: 'osvaldo', fig: 'npc_osvaldo', text: 'There is a chest. It knocks. Three, then three, then three. Thirty years ago I heard that on the wall and I reported it as wind.', ch: [['Open it', 'risk'], ['Let him talk', 'carta150']] },
-  { who: 'gatto', fig: 'npc_gatto', text: 'The cat is lying on a sheet of paper, and will not let the light reach it. Your name is on it, twice. One has been crossed out.', ch: [['Take the page', 'hurt15:gloss2'], ['Sit beside it', 'heal30']] },
-  { who: 'livia', fig: 'npc_livia', text: 'A register from before the Binding. I can read you one page. Old pages always take something back, and I would rather it were not from me.', ch: [['Read it', 'hurt20:gloss3'], ['Sell it to Nerina', 'carta300'], ['Put it back', 'energia']] },
+  { who: 'pia', fig: 'npc_pia', text: ["I come down here once a year, on a date that is circled in my diary. I do not know what it is the anniversary of.", "I bring flowers, and I leave them in the spot where it hurts the most. Would you help me to find it?"], ch: [['Look for it with her', 'gloss'], ['Pay for the flowers', 'pay200:gloss2'], ['Take her home', 'heal25']] },
+  { who: 'osvaldo', fig: 'npc_osvaldo', text: ["Careful. There is a chest over there, and something inside it is knocking. Three times, then three, then three.", "I used to hear that same knock on the wall, when I was a guard. I wrote that it was the wind, and I have regretted it ever since. What do you say, shall we open it?"], ch: [['Open the chest', 'risk'], ['Talk him out of it', 'carta150']] },
+  { who: 'gatto', fig: 'npc_gatto', text: ["The cat is lying on a sheet of paper. It hisses when you bring the light closer.", "You can just read your own name on the page. It is written twice, and one of the two is crossed out."], ch: [['Take the page', 'hurt15:gloss2'], ['Sit down with the cat', 'heal30']] },
+  { who: 'livia', fig: 'npc_livia', text: ["I have found a register that is older than the wall itself. I can read you a page of it, if you like.", "But I must warn you. Pages as old as this one take something from whoever listens to them."], ch: [['Listen to it', 'hurt20:gloss3'], ['Sell it to Nerina', 'carta300'], ['Put it back', 'energia']] },
 ];
 export class Run {
   hp: Record<string, number> = {}; gloss: Gloss[] = []; i = 0; room!: Room; ui!: RoamUI; loot: Record<Cur, number> = { piombini: 0, pigmento: 0, carta: 0, bozze: 0 }; seed: number; r: Rng; path: RoomKind[] = []; private end?: (r: 'win' | 'lose' | 'quit') => void; private stats = { dmg: 0, wins: 0 }; private busy = false; private theme: number;
@@ -76,7 +77,7 @@ export class Run {
   private hud() {
     const pips = Array.from({ length: this.len }, (_, k) => `<i class="${k === this.i ? 'on' : k < this.i ? 'ok' : ''}">${k <= this.i ? icon(KIND[this.path[k]].icon) : ''}</i>`).join(''), x = el(`<div style="display:contents"><div class="goal"><small>Descent</small><b>${this.room.cleared ? 'Choose a door' : this.path[this.i] === 'boss' ? 'Face Minio' : 'End their waiting'}</b></div><div class="rooms">${pips}</div><div class="party"></div><div class="gbtn"><button class="btn bone gl">Glosses ${this.gloss.length}</button><button class="btn ink ex">Withdraw</button></div></div>`);
     for (const id of this.team) { const d = el(`<div class="${this.hp[id] > 0 ? '' : 'ko'}"><i><b style="transform:scaleX(${Math.max(0, this.hp[id])})"></b></i></div>`); d.prepend(face(id, 128)); $('.party', x).append(d); }
-    tap($('.gl', x), () => this.showGloss()); tap($('.ex', x), async () => { this.room.locked = true; const c = await talk({ bg: 'margin', lines: [[this.team[0], 'neutral', 'Turn back? What we carry stays ours.']] }, { world: true, choices: ['Go on', 'Return to the Alley'] }); this.room.locked = false; if (c === 1) this.end?.('quit'); }); this.ui?.unmount(); this.ui = new RoamUI(this.room, [x]); this.ui.mount();
+    tap($('.gl', x), () => this.showGloss()); tap($('.ex', x), async () => { this.room.locked = true; const c = await talk({ bg: 'margin', lines: [[this.team[0], 'neutral', 'We could turn back here. We would keep everything that we have found so far.']] }, { world: true, choices: ['Go on', 'Return to the Alley'] }); this.room.locked = false; if (c === 1) this.end?.('quit'); }); this.ui?.unmount(); this.ui = new RoamUI(this.room, [x]); this.ui.mount();
   }
   private refresh() { this.hud(); }
   private showGloss() { this.room.locked = true; const s = screen(`<div class="body">${this.gloss.length ? this.gloss.map((g, i) => `<div class="row" style="--i:${i};margin-bottom:.16rem"><span class="tag ${g.r === 3 ? 'gold' : g.r === 2 ? 'red' : ''}">${'I'.repeat(g.r)}</span><span><span class="ab">${esc(g.name)}</span><br>${esc(g.text)}</span></div>`).join('') : '<p class="el">No Glosses yet. They are written where rooms have gone quiet.</p>'}</div>`, 'dots', { title: 'Glosses', back: true, onClose: () => (this.room.locked = false) }); void s; }
@@ -99,18 +100,20 @@ export class Run {
     const s = screen(`${astrolabe('GLOSS·NOTE·MARGIN·VOICE·')}<div class="gls">${L.map((g, i) => `<button class="glc r${g.r}" style="--i:${i}"><div class="in"><span class="tag ${g.r === 3 ? 'gold' : g.r === 2 ? 'red' : ''}">${['', 'Common', 'Rare', 'Illuminated'][g.r]}</span><h3 style="font-size:${Math.min(0.78, 8.3 / g.name.length).toFixed(2)}rem">${ransom(g.name, { bare: 0.5 })}</h3><p>${esc(g.text)}</p><em>in the hand of: ${esc(g.author)}</em></div></button>`).join('')}</div>`, 'glo dark', { title: 'Glosses' }); sfx('page');
     const g = await new Promise<Gloss>(r => $$('.glc', s.el).forEach((b, i) => tap(b, () => { b.classList.add('got'); r(L[i]); }, 'enter'))); this.gloss.push(g); sfx('buff'); buzz('success'); await wait(750); s.close(); this.refresh();
   }
-  private async event(e: Ev0, sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: [[e.who, 'neutral', e.text]] }, { world: true, choices: e.ch.map(x => x[0]) }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(e.ch[c][1]); room.locked = false; }
+  private async event(e: Ev0, sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: e.text.map(t => [e.who, 'neutral', t] as const) }, { world: true, choices: e.ch.map(x => x[0]) }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(e.ch[c][1]); room.locked = false; }
   private heal(v: number) { for (const id of this.team) this.hp[id] = Math.min(1, Math.max(0.05, this.hp[id] + v)); this.refresh(); }
   private async resolve(k: string) {
     for (const c of k.split(':')) {
       const n = +(c.match(/\d+/)?.[0] ?? 0); if (c.startsWith('gloss')) await this.offer(n || 1); else if (c.startsWith('heal')) { this.heal(n / 100); sfx('heal'); toast(`The party recovers ${n}% HP`); } else if (c.startsWith('hurt')) { this.heal(-n / 100); sfx('hit'); this.room.shake = 1; toast(`The party loses ${n}% HP`, 'red'); }
       else if (c.startsWith('carta')) this.give({ carta: n }, false); else if (c.startsWith('pay')) { if (!pay({ carta: n })) { toast('Not enough Paper', 'red'); return; } commit(); } else if (c === 'energia') { this.gloss.push({ ...GLOSSES.find(g => g.id === 'g8')!, id: 'g8b' + this.i }); toast('Gained: Dog-Ear (+25 starting energy)', 'gold'); this.refresh(); }
-      else if (c === 'risk') { if (this.r() < 0.6) { toast('Only dark inside, and lead.', 'gold'); this.give({ piombini: 20, carta: 200 }, false); } else { this.heal(-0.2); this.room.shake = 1; sfx('hit'); toast('It was not a chest.', 'red'); await this.offer(2); } }
+      else if (c === 'risk') { if (this.r() < 0.6) { toast('The chest was empty, apart from some lead and paper.', 'gold'); this.give({ piombini: 20, carta: 200 }, false); } else { this.heal(-0.2); this.room.shake = 1; sfx('hit'); toast('It was not a chest.', 'red'); await this.offer(2); } }
     }
   }
-  private async rest(sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: [[this.team[Math.min(2, this.team.length - 1)], 'smile', 'A lamp. Not a fire. None of us can sit near a fire. Five minutes, no more.']] }, { world: true, choices: ['Rest: +45% HP', 'Read the walls: one Gloss'] }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(c === 0 ? 'heal45' : 'gloss1'); room.locked = false; }
+  /** Two of the party talk by the lamp: first what has not been heard yet. */
+  private lampTalk(): readonly Line[] { const S = save(), L = REST.map((l, i) => ({ l, k: 'r_' + i })).filter(({ l }) => l.every(x => this.team.includes(x[0]))), n = L.find(x => !S.seen.includes(x.k)); if (n) { S.seen.push(n.k); commit(); return n.l; } return [[this.team[Math.min(2, this.team.length - 1)], 'smile', REST_ALONE]]; }
+  private async rest(sp: { id: string }) { const room = this.room; room.locked = true; const c = await talk({ bg: 'margin', lines: this.lampTalk() }, { world: true, choices: ['Rest: +45% HP', 'Read the walls: one Gloss'] }); room.spots = room.spots.filter(s => s.id !== sp.id); await this.resolve(c === 0 ? 'heal45' : 'gloss1'); room.locked = false; }
   private async market(sp: { id: string }) {
-    const room = this.room; room.locked = true; const price = 450; const c = await talk({ bg: 'margin', lines: [['nerina', 'smirk', `I took these from the pockets of people who no longer need notes. ${price} Paper. You choose.`]] }, { world: true, choices: [`Buy (${price} Paper)`, 'Another time'] });
+    const room = this.room; room.locked = true; const price = 450; const c = await talk({ bg: 'margin', lines: [['nerina', 'smirk', `I did not expect to meet you down here. I collect the notes that people leave on the walls, and I have three good ones today. ${price} Paper, and you choose which.`]] }, { world: true, choices: [`Buy (${price} Paper)`, 'Another time'] });
     if (c === 0) { if (!pay({ carta: price })) toast('Not enough Paper', 'red'); else { commit(); sfx('coin'); room.spots = room.spots.filter(s => s.id !== sp.id); await this.offer(2); } } room.locked = false;
   }
 }

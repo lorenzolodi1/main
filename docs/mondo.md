@@ -55,3 +55,13 @@ La storia principale funziona senza nulla di tutto questo.
 | Testimonianze ai livelli 4 e 8 di ogni personaggio | Ciò che ricordano senza capirlo |
 | Motivi ricorrenti | Fumo, il sette, una scarpa sinistra, orologi fermi, ustioni, nessuno sopporta un fiammifero |
 | Trovati tutti e 16 | L'ultima pagina |
+
+## Come si scrivono i dialoghi
+
+Testi in `game/src/data/story.ts` (scene) e `game/src/data/talk.ts` (incontri nel vicolo e soste alla lampada).
+
+- Ogni battuta risponde a quella prima. Chi gioca sa sempre chi parla, di cosa e perché.
+- Una parola di questo mondo (Reader, Index, Press, Misprint, Signature) la spiega qualcuno la prima volta che si sente.
+- Nel vicolo ogni personaggio ha conversazioni con Rigo (`chat`, una volta sola, in ordine) e frasi complete da sole (`say`). Se guida qualcun altro si usano solo le seconde.
+- Alla lampada parlano due personaggi della squadra (`REST`), se ci sono entrambi.
+- Voci: Alda precisa e senza contrazioni, Bodo caldo e pratico, Caslon cortese e amaro, Rigo diretto.
